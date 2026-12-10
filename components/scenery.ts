@@ -17,10 +17,11 @@ const PIT: Rect = { x: 190, y: 276, w: 220, h: 20 };
 const LAKE = { cx: 290, cy: 178, rx: 50, ry: 26 };
 const BOARDS = [
   { text: "SUPABASE", bg: "#1c1c1c", fg: "#3ecf8e" },
-  { text: "GEMINI", bg: "#1a2a6c", fg: "#8ab4ff" },
-  { text: "VERCEL", bg: "#000000", fg: "#ffffff" },
+  { text: "DEVIN", bg: "#0b1f3a", fg: "#5ab0ff" },
   { text: "PIT WALL", bg: "#e10600", fg: "#ffe600" },
 ];
+// Big infield billboard
+const SIGN = { x: 184, y: 226, w: 232, h: 34 };
 const CROWD_COLORS = ["#ff2a2a", "#ffe600", "#00e5ff", "#ffffff", "#ff00d4", "#39ff14", "#ff8c00", "#7c4dff"];
 
 export interface Fan {
@@ -119,22 +120,38 @@ export function buildScenery(pts: Pt[], font: string) {
   g.fillStyle = "#c2a060"; // jetty
   g.fillRect(LAKE.cx - 2, LAKE.cy + LAKE.ry - 6, 4, 12);
 
-  // Painted infield text
-  g.font = `8px ${font}`;
-  g.fillStyle = "rgba(255,255,255,0.18)";
-  g.fillText("#SUPABASEBUILDERDAY", 214, 252);
+  // #SUPABASEBUILDERDAY billboard (lights animate in drawAmbient)
+  g.fillStyle = "#000";
+  g.fillRect(SIGN.x - 2, SIGN.y - 2, SIGN.w + 4, SIGN.h + 4);
+  g.fillStyle = "#0f2a1d";
+  g.fillRect(SIGN.x, SIGN.y, SIGN.w, SIGN.h);
+  g.fillStyle = "#1c1c1c";
+  g.fillRect(SIGN.x + 4, SIGN.y + 4, SIGN.w - 8, SIGN.h - 8);
+  g.font = `10px ${font}`;
+  const label = "#SUPABASEBUILDERDAY";
+  const lw = g.measureText(label).width;
+  const lx = SIGN.x + (SIGN.w - lw) / 2;
+  g.fillStyle = "#06331f";
+  g.fillText(label, lx + 1, SIGN.y + 23);
+  g.fillStyle = "#3ecf8e";
+  g.fillText(label, lx, SIGN.y + 22);
+  // legs
+  g.fillStyle = "#444";
+  g.fillRect(SIGN.x + 20, SIGN.y + SIGN.h + 2, 3, 5);
+  g.fillRect(SIGN.x + SIGN.w - 23, SIGN.y + SIGN.h + 2, 3, 5);
 
   // Sponsor boards along the inside of the top straight
   g.font = `6px ${font}`;
+  g.font = `7px ${font}`;
   BOARDS.forEach((b, i) => {
-    const x = 196 + i * 78;
+    const x = 200 + i * 102;
     g.fillStyle = "#000";
-    g.fillRect(x - 1, 62, 72, 11);
+    g.fillRect(x - 1, 61, 94, 13);
     g.fillStyle = b.bg;
-    g.fillRect(x, 63, 70, 9);
+    g.fillRect(x, 62, 92, 11);
     g.fillStyle = b.fg;
     const tw = g.measureText(b.text).width;
-    g.fillText(b.text, x + (70 - tw) / 2, 70.5);
+    g.fillText(b.text, x + (92 - tw) / 2, 71);
   });
 
   // Pit building with garages
@@ -171,9 +188,9 @@ export function buildScenery(pts: Pt[], font: string) {
     const x = 6 + rnd() * (W - 12);
     const y = 6 + rnd() * (H - 12);
     if (distToTrack(pts, x, y) < 26) continue;
-    if (STANDS.some((s) => inRect(x, y, s, 7)) || inRect(x, y, PIT, 8) || inRect(x, y, { x: 190, y: 56, w: 320, h: 22 }, 4)) continue;
+    if (STANDS.some((s) => inRect(x, y, s, 7)) || inRect(x, y, PIT, 8) || inRect(x, y, { x: 196, y: 56, w: 304, h: 22 }, 4)) continue;
     if (((x - LAKE.cx) / (LAKE.rx + 10)) ** 2 + ((y - LAKE.cy) / (LAKE.ry + 10)) ** 2 < 1) continue;
-    if (inRect(x, y, { x: 205, y: 238, w: 170, h: 20 })) continue; // painted text
+    if (inRect(x, y, SIGN, 8)) continue; // billboard
     const r = 3 + Math.floor(rnd() * 3);
     g.fillStyle = "rgba(0,0,0,0.35)";
     g.fillRect(Math.round(x - r + 2), Math.round(y - r + 3), r * 2, r * 2);
@@ -254,6 +271,22 @@ export function drawAmbient(
     const f = fans[Math.floor(Math.random() * fans.length)];
     if (f && Math.random() < 0.35) g.fillRect(f.x - 1, f.y - 1, 3, 3);
   }
+  // Billboard: pulsing glow + chasing marquee bulbs
+  g.globalAlpha = 0.1 + 0.08 * Math.sin(t * 3) + excite * 0.25;
+  g.fillStyle = "#3ecf8e";
+  g.fillRect(SIGN.x + 4, SIGN.y + 4, SIGN.w - 8, SIGN.h - 8);
+  g.globalAlpha = 1;
+  const step = Math.floor(t * 8);
+  let k = 0;
+  const bulb = (x: number, y: number) => {
+    g.fillStyle = (k++ + step) % 3 === 0 ? "#ffffff" : (k + step) % 3 === 1 ? "#ffe600" : "#3ecf8e";
+    g.fillRect(x, y, 2, 2);
+  };
+  for (let x = SIGN.x; x < SIGN.x + SIGN.w; x += 6) bulb(x, SIGN.y);
+  for (let y = SIGN.y + 6; y < SIGN.y + SIGN.h; y += 6) bulb(SIGN.x + SIGN.w - 2, y);
+  for (let x = SIGN.x + SIGN.w - 2; x > SIGN.x; x -= 6) bulb(x, SIGN.y + SIGN.h - 2);
+  for (let y = SIGN.y + SIGN.h - 8; y > SIGN.y; y -= 6) bulb(SIGN.x, y);
+
   // Lake shimmer
   g.fillStyle = "rgba(255,255,255,0.55)";
   for (let i = 0; i < 9; i++) {

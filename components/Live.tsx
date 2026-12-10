@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { useRace } from "./useRace";
+import { useLap } from "./useLap";
 import TimingTower from "./TimingTower";
 import Circuit, { type Overtake } from "./Circuit";
 import { KIND_LABEL, type Kind } from "@/lib/race-types";
@@ -27,28 +28,14 @@ function speak(text: string) {
   window.speechSynthesis.speak(u);
 }
 
-function useLap(startIso: string) {
-  const [now, setNow] = useState<number | null>(null);
-  useEffect(() => {
-    setNow(Date.now());
-    const t = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(t);
-  }, []);
-  if (now === null) return { lap: 0, label: "--" };
-  const mins = Math.floor((now - Date.parse(startIso)) / 60000);
-  if (mins < 0) return { lap: 0, label: "GRID" };
-  if (mins >= 90) return { lap: 90, label: "FINISH" };
-  return { lap: mins + 1, label: String(mins + 1).padStart(2, "0") };
-}
-
-export default function Live({ start }: { start: string }) {
+export default function Live({ start, serverNow }: { start: string; serverNow?: number }) {
   const { cars, events, latest } = useRace({ eventLimit: 12 });
   const [voice, setVoice] = useState(false);
   const voiceRef = useRef(voice);
   voiceRef.current = voice;
   const [banner, setBanner] = useState<{ text: string; key: number } | null>(null);
   const lastSpoken = useRef(0);
-  const { label } = useLap(start);
+  const { label } = useLap(start, serverNow);
   const [origin, setOrigin] = useState("");
   useEffect(() => setOrigin(window.location.origin), []);
 

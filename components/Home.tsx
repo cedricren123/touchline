@@ -1,6 +1,7 @@
 "use client";
 
 import { useRace } from "./useRace";
+import { useLap } from "./useLap";
 import JoinPanel from "./JoinPanel";
 import TimingTower from "./TimingTower";
 import Circuit from "./Circuit";
@@ -8,8 +9,9 @@ import Rules from "./Rules";
 import { useMyCar } from "./myCar";
 import { useRef } from "react";
 
-export default function Home() {
+export default function Home({ start, serverNow }: { start: string; serverNow?: number }) {
   const { cars, events, latest } = useRace();
+  const { label } = useLap(start, serverNow);
   const myId = useMyCar();
   const towerRef = useRef<HTMLDivElement>(null);
   const myPos = myId ? cars.findIndex((c) => c.id === myId) : -1;
@@ -35,6 +37,10 @@ export default function Home() {
             WALL
           </h1>
           <p className="pixel mt-5 text-xs text-[var(--color-hot)] sm:text-sm">YOUR CODE IS RACING</p>
+          <div className="pixel mx-auto mt-5 inline-block border-4 border-[var(--color-hot)] bg-black px-4 py-2 text-lg text-[var(--color-neon)] sm:text-2xl">
+            LAP {label}
+            {/^\d+$/.test(label) && <span className="text-white/50">/90</span>}
+          </div>
           <div className="mx-auto mt-6 border-4 border-white bg-black shadow-[6px_6px_0_#000]">
             <Circuit cars={cars} latest={latest} />
           </div>
@@ -70,7 +76,7 @@ export default function Home() {
         <Rules />
 
         <footer className="mt-10 text-center text-xl text-white/35">
-          #SupabaseBuilderDay · Supabase Realtime · Gemini · Vercel
+          #SupabaseBuilderDay · Supabase · Devin
         </footer>
       </div>
       <div className="kerb" />
