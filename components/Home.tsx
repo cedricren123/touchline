@@ -7,6 +7,7 @@ import JoinPanel from "./JoinPanel";
 import TimingTower from "./TimingTower";
 import Circuit from "./Circuit";
 import Rules from "./Rules";
+import HowItWorks from "./HowItWorks";
 import { useMyCar } from "./myCar";
 import { useRef } from "react";
 
@@ -54,6 +55,8 @@ export default function Home({ start, serverNow }: { start: string; serverNow?: 
         <div className="mt-8">
           <JoinPanel cars={cars} events={events} onBoost={boost} pops={pops} cooling={cooling} />
         </div>
+
+        <HowItWorks />
 
         <section className="mt-10">
           <div className="mb-2 flex items-center justify-between">
