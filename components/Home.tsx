@@ -4,15 +4,30 @@ import { useRace } from "./useRace";
 import JoinPanel from "./JoinPanel";
 import TimingTower from "./TimingTower";
 import Circuit from "./Circuit";
+import Rules from "./Rules";
+import { useMyCar } from "./myCar";
+import { useRef } from "react";
 
 export default function Home() {
   const { cars, events, latest } = useRace();
+  const myId = useMyCar();
+  const towerRef = useRef<HTMLDivElement>(null);
+  const myPos = myId ? cars.findIndex((c) => c.id === myId) : -1;
+
+  function jumpToMe() {
+    const box = towerRef.current;
+    const row = box?.querySelector<HTMLElement>(`[data-car="${myId}"]`);
+    if (box && row) box.scrollTo({ top: row.offsetTop - box.clientHeight / 2 + row.clientHeight / 2, behavior: "smooth" });
+  }
 
   return (
     <main className="flex flex-1 flex-col">
       <div className="kerb" />
       <div className="mx-auto flex w-full max-w-xl flex-1 flex-col px-4 pb-10 pt-8 sm:pt-14">
-        <header className="text-center">
+        <header className="relative text-center">
+          <a href="#rules" className="pixel absolute -top-4 right-0 border-4 border-white bg-black px-2 py-1.5 text-[9px] hover:bg-white hover:text-black sm:-top-8 sm:text-[10px]">
+            ? RULES
+          </a>
           <div className="chequer mx-auto mb-6 h-6 w-40" />
           <h1 className="pixel glow-neon text-5xl leading-none sm:text-7xl">
             PIT
@@ -36,16 +51,23 @@ export default function Home() {
           <div className="mb-2 flex items-center justify-between">
             <h2 className="pixel text-xs text-white sm:text-sm">LIVE TIMING</h2>
             <span className="flex items-center gap-2 text-xl text-[var(--color-hot)]">
-              <span className="blink inline-block h-3 w-3 bg-[var(--color-hot)]" /> LIVE
+              <span className="blink inline-block h-3 w-3 bg-[var(--color-hot)]" /> LIVE · {cars.length} CARS
             </span>
           </div>
-          <div className="border-4 border-white bg-black p-1">
-            <TimingTower cars={cars} limit={10} />
+          <div ref={towerRef} className="scroll-retro relative max-h-[26rem] overflow-y-auto border-4 border-white bg-black p-1">
+            <TimingTower cars={cars} limit={500} highlight={myId} />
           </div>
+          {myPos > 7 && (
+            <button onClick={jumpToMe} className="pixel mt-2 w-full border-4 border-[var(--color-neon)] py-2 text-[10px] text-[var(--color-neon)] hover:bg-[var(--color-neon)] hover:text-black">
+              ▼ JUMP TO MY CAR · P{myPos + 1}
+            </button>
+          )}
           <a href="/live" className="mt-4 block text-center text-2xl text-[var(--color-cyan)] underline">
             ► WATCH THE BIG SCREEN
           </a>
         </section>
+
+        <Rules />
 
         <footer className="mt-10 text-center text-xl text-white/35">
           #SupabaseBuilderDay · Supabase Realtime · Gemini · Vercel

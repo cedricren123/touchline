@@ -56,6 +56,30 @@ export default function Live({ start }: { start: string }) {
     if (latest?.commentary && voiceRef.current) speak(latest.commentary);
   }, [latest]);
 
+  // Auto-scroll the tower on the projector when the field doesn't fit (pauses on hover).
+  const towerBox = useRef<HTMLDivElement>(null);
+  const hover = useRef(false);
+  useEffect(() => {
+    let dir = 1;
+    let pauseUntil = performance.now() + 4000;
+    const t = setInterval(() => {
+      const el = towerBox.current;
+      if (!el || hover.current || el.scrollHeight <= el.clientHeight + 4) return;
+      const now = performance.now();
+      if (now < pauseUntil) return;
+      el.scrollTop += dir * 1;
+      if (dir > 0 && el.scrollTop + el.clientHeight >= el.scrollHeight - 1) {
+        dir = -1;
+        pauseUntil = now + 3000;
+      } else if (dir < 0 && el.scrollTop <= 0) {
+        dir = 1;
+        pauseUntil = now + 5000;
+      }
+      if (dir < 0) el.scrollTop -= 3; // rewind faster
+    }, 40);
+    return () => clearInterval(t);
+  }, []);
+
   useEffect(() => {
     if (!banner) return;
     const t = setTimeout(() => setBanner(null), 3500);
@@ -129,8 +153,13 @@ export default function Live({ start }: { start: string }) {
             <span>TIMING</span>
             <span>PTS · GAP</span>
           </div>
-          <div className="min-h-0 flex-1 overflow-hidden p-1">
-            <TimingTower cars={cars} limit={12} big={cars.length <= 6} />
+          <div
+            ref={towerBox}
+            onMouseEnter={() => (hover.current = true)}
+            onMouseLeave={() => (hover.current = false)}
+            className="scroll-retro relative min-h-0 flex-1 overflow-y-auto p-1"
+          >
+            <TimingTower cars={cars} limit={500} big={cars.length <= 6} />
           </div>
           <div className="flex items-center gap-4 border-t-4 border-white p-4">
             <div className="bg-white p-2">

@@ -12,6 +12,7 @@ import type { Car, Kind, RaceEvent } from "@/lib/race-types";
 const W = 640;
 const H = 360;
 import { TRACK_D } from "./trackPath";
+import { drawCarSprite, drawCrown, rainbow } from "./carSprite";
 import { buildScenery, drawAmbient, drawBlimp, burst, drawParticles, type Particle } from "./scenery";
 export { TRACK_D };
 
@@ -37,6 +38,8 @@ interface Sim {
   phase: number;
   x?: number;
   y?: number;
+  livery: string;
+  decor: string[];
 }
 
 export interface Overtake {
@@ -78,23 +81,6 @@ function at(pts: Pt[], f: number) {
   const p0 = pts[(i - 4 + n) % n];
   const p1 = pts[(i + 4) % n];
   return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, ang: Math.atan2(p1.y - p0.y, p1.x - p0.x) };
-}
-
-function drawCar(g: CanvasRenderingContext2D, color: string) {
-  // Facing +x, ~14x8 px
-  g.fillStyle = "#0a0a0a";
-  g.fillRect(-6, -5, 3, 2);
-  g.fillRect(-6, 3, 3, 2);
-  g.fillRect(3, -5, 3, 2);
-  g.fillRect(3, 3, 3, 2);
-  g.fillStyle = color;
-  g.fillRect(-6, -2, 12, 4); // body
-  g.fillRect(6, -1, 2, 2); // nose
-  g.fillRect(-8, -4, 2, 8); // rear wing
-  g.fillStyle = "#222";
-  g.fillRect(7, -4, 1, 8); // front wing
-  g.fillStyle = "#ffe600";
-  g.fillRect(-1, -1, 2, 2); // helmet
 }
 
 const FX_LABEL: Record<Kind, [string, string]> = {
@@ -143,8 +129,11 @@ export default function Circuit({
         s.target = t;
         s.pos = i + 1;
         s.color = c.color;
+        s.code = code(c.display_name);
+        s.livery = c.livery ?? "solid";
+        s.decor = c.decor ?? [];
       } else {
-        map.set(c.id, { id: c.id, color: c.color, code: code(c.display_name), d: t, target: t, lane: 0, pos: i + 1, hold: 0, trail: [], phase: Math.random() * 6.28 });
+        map.set(c.id, { id: c.id, color: c.color, code: code(c.display_name), d: t, target: t, lane: 0, pos: i + 1, hold: 0, trail: [], phase: Math.random() * 6.28, livery: c.livery ?? "solid", decor: c.decor ?? [] });
       }
     });
     for (const id of map.keys()) if (!seen.has(id)) map.delete(id);
@@ -250,6 +239,14 @@ export default function Circuit({
         // DRS trail
         s.trail.push({ x, y });
         if (s.trail.length > 14) s.trail.shift();
+        if (s.decor.includes("rainbow_trail") && fx?.kind !== "drs") {
+          s.trail.forEach((t, i) => {
+            g.globalAlpha = (i / s.trail.length) * 0.7;
+            g.fillStyle = rainbow(i * 28 + now / 5);
+            g.fillRect(t.x - 2, t.y - 2, 4, 3);
+          });
+          g.globalAlpha = 1;
+        }
         if (fx?.kind === "drs") {
           s.trail.forEach((t, i) => {
             g.globalAlpha = (i / s.trail.length) * 0.6;
@@ -273,7 +270,7 @@ export default function Circuit({
         if (fx?.kind === "spin") rot += Math.min(1, (now - fx.t0) / 1200) * Math.PI * 4;
         g.rotate(Math.round(rot / (Math.PI / 16)) * (Math.PI / 16)); // 16-direction sprite feel
         g.scale(1.5, 1.5);
-        drawCar(g, s.color);
+        drawCarSprite(g, { color: s.color, livery: s.livery, decor: s.decor }, now);
         g.restore();
 
         // Tag: position + 3-letter code
@@ -286,6 +283,7 @@ export default function Circuit({
         g.fillRect(tx, ty, tw, 11);
         g.fillStyle = s.pos === 1 ? "#000" : s.color;
         g.fillText(tag, tx + 2, ty + 9.5);
+        if (s.decor.includes("crown")) drawCrown(g, x, ty - 7);
 
         // Event pop-up: label + points float
         if (fx) {

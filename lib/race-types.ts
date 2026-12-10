@@ -10,6 +10,11 @@ export interface Car {
   commits: number;
   last_checked: string | null;
   created_at: string;
+  livery: string;
+  decor: string[];
+  owned: string[];
+  coins: number;
+  spent: number;
 }
 
 export interface RaceEvent {

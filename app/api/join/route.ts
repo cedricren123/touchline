@@ -2,6 +2,16 @@ import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { gh, parseRepo, PALETTE, tick } from "@/lib/race";
 
+// Issue an owner key the first time a car is claimed (new car, or an older car with none yet).
+async function claim(db: ReturnType<typeof supabaseAdmin>, carId: string): Promise<string | null> {
+  const token = crypto.randomUUID() + crypto.randomUUID();
+  const { data } = await db
+    .from("car_secrets")
+    .upsert({ car_id: carId, token }, { onConflict: "car_id", ignoreDuplicates: true })
+    .select("token");
+  return data?.[0]?.token ?? null;
+}
+
 export const maxDuration = 60;
 
 export async function POST(req: Request) {
@@ -21,7 +31,7 @@ export async function POST(req: Request) {
   const key = String(repo.full_name).toLowerCase();
 
   const { data: existing } = await db.from("cars").select("*").eq("repo_full_name", key).maybeSingle();
-  if (existing) return NextResponse.json({ car: existing, existing: true });
+  if (existing) return NextResponse.json({ car: existing, existing: true, token: await claim(db, existing.id) });
 
   const { count } = await db.from("cars").select("id", { count: "exact", head: true });
   const { error } = await db
@@ -40,5 +50,5 @@ export async function POST(req: Request) {
   const { data: car } = await db.from("cars").select("*").eq("repo_full_name", key).single();
   await tick([car.id], true).catch((e) => console.error(e));
   const { data: fresh } = await db.from("cars").select("*").eq("id", car.id).single();
-  return NextResponse.json({ car: fresh });
+  return NextResponse.json({ car: fresh, token: await claim(db, car.id) });
 }

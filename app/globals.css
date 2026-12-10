@@ -185,3 +185,19 @@ body::after {
     transform: translateX(420px);
   }
 }
+
+/* Retro scrollbars for the timing tower */
+.scroll-retro {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-neon) #000;
+}
+.scroll-retro::-webkit-scrollbar {
+  width: 10px;
+}
+.scroll-retro::-webkit-scrollbar-track {
+  background: #000;
+}
+.scroll-retro::-webkit-scrollbar-thumb {
+  background: var(--color-neon);
+  border: 2px solid #000;
+}

@@ -3,21 +3,21 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import type { Car, RaceEvent } from "@/lib/race-types";
-import PixelCar from "./PixelCar";
+import { balance } from "@/lib/shop";
+import Garage, { CarPreview } from "./Garage";
+import { setMine, useMyCar } from "./myCar";
 
-const KEY = "pitwall_car";
 const WARMUP = ["WARMING TYRES…", "FUELLING UP…", "CHECKING THE TELEMETRY…", "LINING UP ON THE GRID…"];
 
 export default function JoinPanel({ cars, events }: { cars: Car[]; events: RaceEvent[] }) {
-  const [carId, setCarId] = useState<string | null>(null);
+  const carId = useMyCar();
   const [repo, setRepo] = useState("");
   const [loading, setLoading] = useState(false);
   const [warm, setWarm] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [count, setCount] = useState<string | null>(null);
   const [myLine, setMyLine] = useState<RaceEvent | null>(null);
-
-  useEffect(() => setCarId(localStorage.getItem(KEY)), []);
+  const [garage, setGarage] = useState(false);
 
   useEffect(() => {
     if (!loading) return;
@@ -53,13 +53,12 @@ export default function JoinPanel({ cars, events }: { cars: Car[]; events: RaceE
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "Engine failure. Try again!");
-      localStorage.setItem(KEY, json.car.id);
       for (const step of ["3", "2", "1", "GO!"]) {
         setCount(step);
         await new Promise((r) => setTimeout(r, 750));
       }
       setCount(null);
-      setCarId(json.car.id);
+      setMine(json.car.id, json.token);
     } catch (err: any) {
       setError(err.message);
     } finally {
@@ -80,6 +79,7 @@ export default function JoinPanel({ cars, events }: { cars: Car[]; events: RaceE
           </div>
         </div>
       )}
+      {garage && me && <Garage car={me} onClose={() => setGarage(false)} />}
 
       {me ? (
         <section className="pixel-box w-full bg-[var(--color-tarmac)] p-4 sm:p-5">
@@ -88,26 +88,29 @@ export default function JoinPanel({ cars, events }: { cars: Car[]; events: RaceE
               <div className="truncate text-xl text-white/60">{me.repo_full_name}</div>
               <div className="pixel truncate text-sm uppercase sm:text-base">{me.display_name}</div>
             </div>
-            <PixelCar color={me.color} size={88} className="car-idle shrink-0" />
+            <div className="shrink-0 bg-[#0e3d1f] px-1">
+              <CarPreview look={{ color: me.color, livery: me.livery, decor: me.decor }} scale={3} />
+            </div>
           </div>
-          <div className="mt-4 grid grid-cols-3 gap-2 text-center">
+          <div className="mt-4 grid grid-cols-4 gap-2 text-center">
             <Stat label="POS" value={`P${pos + 1}`} hot />
             <Stat label="PTS" value={String(me.points)} />
             <Stat label="GAP" value={ahead ? `-${ahead.points - me.points}` : "LEAD"} />
+            <Stat label="COINS" value={String(balance(me))} />
           </div>
           {myLine?.commentary && (
             <p className="mt-4 border-l-4 border-[var(--color-cyan)] pl-3 text-2xl leading-tight text-white/90">
               “{myLine.commentary}”
             </p>
           )}
+          <button onClick={() => setGarage(true)} className="btn-arcade mt-4 w-full px-4 py-3 text-xs sm:text-sm">
+            🔧 GARAGE · CUSTOMISE YOUR CAR
+          </button>
           <p className="pixel mt-4 text-center text-[10px] text-[var(--color-neon)] sm:text-xs">
             <span className="blink">►</span> PUSH CODE TO OVERTAKE
           </p>
           <button
-            onClick={() => {
-              localStorage.removeItem(KEY);
-              setCarId(null);
-            }}
+            onClick={() => setMine(null)}
             className="mt-3 w-full text-lg text-white/40 underline hover:text-white"
           >
             not your car? switch repo
@@ -145,7 +148,7 @@ function Stat({ label, value, hot }: { label: string; value: string; hot?: boole
   return (
     <div className="border-2 border-black bg-black py-2">
       <div className="text-lg text-white/50">{label}</div>
-      <div className={`pixel text-xl sm:text-2xl ${hot ? "glow-neon" : "text-white"}`}>{value}</div>
+      <div className={`pixel text-base sm:text-xl ${hot ? "glow-neon" : "text-white"}`}>{value}</div>
     </div>
   );
 }

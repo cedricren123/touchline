@@ -23,7 +23,7 @@ export default function TimingTower({
 
   useLayoutEffect(() => {
     refs.current.forEach((el, id) => {
-      const top = el.getBoundingClientRect().top;
+      const top = el.offsetTop;
       const prev = lastTop.current.get(id);
       if (prev !== undefined && prev !== top) {
         el.animate([{ transform: `translateY(${prev - top}px)` }, { transform: "none" }], {
@@ -53,7 +53,7 @@ export default function TimingTower({
     return <p className="py-6 text-center text-white/60">NO CARS ON THE GRID YET. BE FIRST!</p>;
 
   return (
-    <ol className={big ? "space-y-1.5" : "space-y-1"}>
+    <ol className={`relative ${big ? "space-y-1.5" : "space-y-1"}`}>
       {rows.map((c, i) => (
         <li
           key={c.id}
@@ -61,6 +61,7 @@ export default function TimingTower({
             if (el) refs.current.set(c.id, el);
             else refs.current.delete(c.id);
           }}
+          data-car={c.id}
           className={`grid grid-cols-[auto_6px_1fr_auto] items-center gap-2 border-b-2 border-black bg-[var(--color-tarmac)] pr-2 ${
             highlight === c.id ? "outline-2 outline-[var(--color-neon)]" : ""
           } ${big ? "py-1.5 text-3xl" : "py-1 text-2xl"}`}
