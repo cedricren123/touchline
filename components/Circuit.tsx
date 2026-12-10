@@ -11,8 +11,9 @@ import type { Car, Kind, RaceEvent } from "@/lib/race-types";
 
 const W = 640;
 const H = 360;
-export const TRACK_D =
-  "M 120 318 L 440 318 C 545 318 602 298 602 238 C 602 188 562 170 520 180 L 425 200 C 380 208 368 168 400 148 C 432 128 520 140 560 100 C 592 68 572 42 520 42 L 185 42 C 105 42 62 82 80 130 C 95 170 160 160 180 200 C 195 236 150 250 110 256 C 58 264 40 318 120 318 Z";
+import { TRACK_D } from "./trackPath";
+import { buildScenery, drawAmbient, drawBlimp, burst, drawParticles, type Particle } from "./scenery";
+export { TRACK_D };
 
 const SAMPLES = 1600;
 const CRUISE = 1 / 40; // laps per second for the whole field
@@ -34,6 +35,8 @@ interface Sim {
   fx?: Fx;
   trail: Pt[];
   phase: number;
+  x?: number;
+  y?: number;
 }
 
 export interface Overtake {
@@ -75,79 +78,6 @@ function at(pts: Pt[], f: number) {
   const p0 = pts[(i - 4 + n) % n];
   const p1 = pts[(i + 4) % n];
   return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, ang: Math.atan2(p1.y - p0.y, p1.x - p0.x) };
-}
-
-function drawBackground(pts: Pt[], font: string): HTMLCanvasElement {
-  const c = document.createElement("canvas");
-  c.width = W;
-  c.height = H;
-  const g = c.getContext("2d")!;
-  g.imageSmoothingEnabled = false;
-
-  // Grass with mown checker
-  g.fillStyle = "#0e3d1f";
-  g.fillRect(0, 0, W, H);
-  g.fillStyle = "#114a26";
-  for (let y = 0; y < H; y += 16) for (let x = (y / 16) % 2 ? 0 : 16; x < W; x += 32) g.fillRect(x, y, 16, 16);
-
-  // Gravel traps on the big corners
-  g.fillStyle = "#6b5a3a";
-  for (const [x, y, r] of [
-    [612, 250, 26],
-    [70, 100, 22],
-    [575, 50, 22],
-  ])
-    g.beginPath(), g.arc(x, y, r, 0, Math.PI * 2), g.fill();
-
-  // Grandstand along the top straight with pixel crowd
-  g.fillStyle = "#2a2a33";
-  g.fillRect(200, 4, 300, 18);
-  const crowd = ["#ff2a2a", "#ffe600", "#00e5ff", "#ffffff", "#ff00d4", "#39ff14"];
-  for (let x = 202; x < 498; x += 3)
-    for (let y = 6; y < 20; y += 4) {
-      g.fillStyle = crowd[(x * 7 + y * 13) % crowd.length];
-      g.fillRect(x, y, 2, 2);
-    }
-
-  const track = new Path2D(TRACK_D);
-  g.lineJoin = "round";
-  g.lineCap = "round";
-  // Kerbs: red base + white dashes, wider than the asphalt
-  g.strokeStyle = "#e10600";
-  g.lineWidth = 34;
-  g.stroke(track);
-  g.strokeStyle = "#f2f2f2";
-  g.setLineDash([6, 6]);
-  g.stroke(track);
-  g.setLineDash([]);
-  // Asphalt
-  g.strokeStyle = "#34343c";
-  g.lineWidth = 28;
-  g.stroke(track);
-  // Racing line hint
-  g.strokeStyle = "rgba(255,255,255,0.12)";
-  g.lineWidth = 1;
-  g.setLineDash([8, 10]);
-  g.stroke(track);
-  g.setLineDash([]);
-
-  // Chequered start/finish line across the track at sample 0
-  const s = at(pts, 0.02);
-  g.save();
-  g.translate(s.x, s.y);
-  g.rotate(s.ang);
-  for (let i = -14; i < 14; i += 3)
-    for (let j = 0; j < 2; j++) {
-      g.fillStyle = ((i + 14) / 3 + j) % 2 ? "#000" : "#fff";
-      g.fillRect(j * 3, i, 3, 3);
-    }
-  g.restore();
-
-  // Pit wall sign
-  g.font = `8px ${font}`;
-  g.fillStyle = "#ffe600";
-  g.fillText("PIT WALL", 250, 345);
-  return c;
 }
 
 function drawCar(g: CanvasRenderingContext2D, color: string) {
@@ -237,8 +167,10 @@ export default function Circuit({
     g.imageSmoothingEnabled = false;
     const font = getComputedStyle(document.body).getPropertyValue("--font-press-start").trim() || "monospace";
     const pts = sampleTrack();
-    let bg = drawBackground(pts, font);
-    document.fonts?.ready.then(() => (bg = drawBackground(pts, font)));
+    let scene = buildScenery(pts, font);
+    document.fonts?.ready.then(() => (scene = buildScenery(pts, font)));
+    const particles: Particle[] = [];
+    let excite = 0;
 
     let base = 0;
     let last = performance.now();
@@ -291,13 +223,18 @@ export default function Circuit({
           const behind = nextOrder[i + 1];
           if (was > i && behind && order.indexOf(behind) < was && order.indexOf(behind) !== -1) {
             overtakeRef.current?.({ passer: id, passed: behind, pos: i + 1, key: ++overtakeKey });
+            const ps = sims.current.get(id);
+            if (ps?.x !== undefined && ps.y !== undefined) burst(particles, ps.x, ps.y, ps.color);
+            excite = 1;
           }
         });
       }
       order = nextOrder;
 
       // Draw
-      g.drawImage(bg, 0, 0);
+      excite = Math.max(0, excite - dt * 0.35);
+      g.drawImage(scene.bg, 0, 0);
+      drawAmbient(g, now, scene.fans, excite, scene.start);
       const drawList = [...list].sort((a, b) => a.d - b.d); // leaders on top
       for (const s of drawList) {
         const lane = s.lane + Math.sin(now / 700 + s.phase) * 1.2;
@@ -306,6 +243,8 @@ export default function Circuit({
         const ny = Math.cos(p.ang);
         const x = Math.round(p.x + nx * lane);
         const y = Math.round(p.y + ny * lane);
+        s.x = x;
+        s.y = y;
         const fx = s.fx && now - s.fx.t0 < 2600 ? s.fx : undefined;
 
         // DRS trail
@@ -368,6 +307,8 @@ export default function Circuit({
         }
       }
 
+      drawParticles(g, particles, dt);
+      drawBlimp(g, now, font);
       raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);
