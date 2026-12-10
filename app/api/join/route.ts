@@ -2,14 +2,12 @@ import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { gh, parseRepo, PALETTE, tick } from "@/lib/race";
 
-// Issue an owner key the first time a car is claimed (new car, or an older car with none yet).
+// Edit key for a car: joining with the repo in your browser lets you customise it.
 async function claim(db: ReturnType<typeof supabaseAdmin>, carId: string): Promise<string | null> {
   const token = crypto.randomUUID() + crypto.randomUUID();
-  const { data } = await db
-    .from("car_secrets")
-    .upsert({ car_id: carId, token }, { onConflict: "car_id", ignoreDuplicates: true })
-    .select("token");
-  return data?.[0]?.token ?? null;
+  await db.from("car_secrets").upsert({ car_id: carId, token }, { onConflict: "car_id", ignoreDuplicates: true });
+  const { data } = await db.from("car_secrets").select("token").eq("car_id", carId).single();
+  return data?.token ?? null;
 }
 
 export const maxDuration = 60;

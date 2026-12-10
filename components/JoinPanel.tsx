@@ -30,6 +30,7 @@ export default function JoinPanel({
   const [count, setCount] = useState<string | null>(null);
   const [myLine, setMyLine] = useState<RaceEvent | null>(null);
   const [garage, setGarage] = useState(false);
+  const [welcome, setWelcome] = useState(false);
 
   useEffect(() => {
     if (!loading) return;
@@ -84,6 +85,7 @@ export default function JoinPanel({
       }
       setCount(null);
       setMine(json.car.id, json.token);
+      setWelcome(true);
     } catch (err: any) {
       setError(err.message);
     } finally {
@@ -92,6 +94,11 @@ export default function JoinPanel({
   }
 
   const pos = carId ? cars.findIndex((c) => c.id === carId) : -1;
+
+  // Open the garage once the freshly joined car shows up in the live standings.
+  useEffect(() => {
+    if (welcome && pos >= 0) setGarage(true);
+  }, [welcome, pos]);
   const me = pos >= 0 ? cars[pos] : null;
   const ahead = pos > 0 ? cars[pos - 1] : null;
 
@@ -104,7 +111,16 @@ export default function JoinPanel({
           </div>
         </div>
       )}
-      {garage && me && <Garage car={me} onClose={() => setGarage(false)} />}
+      {garage && me && (
+        <Garage
+          car={me}
+          welcome={welcome}
+          onClose={() => {
+            setGarage(false);
+            setWelcome(false);
+          }}
+        />
+      )}
 
       {me ? (
         <section className="pixel-box w-full bg-[var(--color-tarmac)] p-4 sm:p-5">

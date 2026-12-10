@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Car } from "@/lib/race-types";
 import { COLORS, DECOR, LIVERIES, MAX_DECOR, balance, type Item } from "@/lib/shop";
 import { drawCarSprite, drawCrown, type Look } from "./carSprite";
-import { getToken } from "./myCar";
+import { getToken, setMine } from "./myCar";
 
 export function CarPreview({ look, scale = 6 }: { look: Look; scale?: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -36,11 +36,29 @@ export function CarPreview({ look, scale = 6 }: { look: Look; scale?: number }) 
   );
 }
 
-export default function Garage({ car, onClose }: { car: Car; onClose: () => void }) {
+export default function Garage({ car, onClose, welcome = false }: { car: Car; onClose: () => void; welcome?: boolean }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [local, setLocal] = useState<Car>(car);
-  const token = getToken();
+  const [token, setToken] = useState<string | null>(() => getToken());
+
+  // Browsers that joined before edit keys existed: fetch one by re-joining quietly.
+  useEffect(() => {
+    if (token) return;
+    fetch("/api/join", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ repo: car.repo_full_name }),
+    })
+      .then((r) => r.json())
+      .then((j) => {
+        if (j.token) {
+          setMine(car.id, j.token);
+          setToken(j.token);
+        }
+      })
+      .catch(() => {});
+  }, [token, car.id, car.repo_full_name]);
 
   // Keep in sync with realtime updates (coins tick up as you push).
   useEffect(() => setLocal(car), [car]);
@@ -106,7 +124,8 @@ export default function Garage({ car, onClose }: { car: Car; onClose: () => void
       >
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h2 className="pixel glow-neon text-xl sm:text-2xl">GARAGE</h2>
+            <h2 className="pixel glow-neon text-xl sm:text-2xl">{welcome ? "WELCOME TO THE GRID!" : "GARAGE"}</h2>
+            {welcome && <p className="pixel mt-2 text-[10px] text-[var(--color-cyan)]">PICK YOUR LOOK, THEN PUSH CODE</p>}
             <p className="text-xl text-white/60">{local.repo_full_name}</p>
           </div>
           <button onClick={onClose} className="pixel border-4 border-white px-3 py-2 text-xs hover:bg-white hover:text-black">
@@ -115,9 +134,7 @@ export default function Garage({ car, onClose }: { car: Car; onClose: () => void
         </div>
 
         {!token ? (
-          <p className="mt-6 text-2xl text-[var(--color-hot)]">
-            No owner key on this device. Tap “switch repo” and re-join with your repo to claim this car. The first device to claim it owns the garage.
-          </p>
+          <p className="blink mt-6 text-center text-2xl text-white/70">OPENING THE GARAGE…</p>
         ) : (
           <>
             <div className="mt-4 flex flex-col items-center gap-3 border-4 border-black bg-[#0e3d1f] py-4 sm:flex-row sm:justify-around">
