@@ -1,3 +1,5 @@
-export default function Home() {
-  return <main>PIT WALL</main>;
+import Home from "@/components/Home";
+
+export default function Page() {
+  return <Home />;
 }

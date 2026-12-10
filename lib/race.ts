@@ -1,29 +1,7 @@
 import { supabaseAdmin } from "./supabase";
 
-export type Kind = "drs" | "tyres" | "pit" | "spin" | "track_limits" | "lap";
-
-export interface Car {
-  id: string;
-  repo_full_name: string;
-  display_name: string;
-  avatar_url: string | null;
-  color: string;
-  points: number;
-  commits: number;
-  last_checked: string | null;
-  created_at: string;
-}
-
-export interface RaceEvent {
-  id: number;
-  car_id: string;
-  sha: string;
-  kind: Kind;
-  points: number;
-  message: string | null;
-  commentary: string | null;
-  created_at: string;
-}
+import type { Car, Kind } from "./race-types";
+export type { Car, Kind, RaceEvent } from "./race-types";
 
 export const PALETTE = ["#ff2a2a", "#ffe600", "#00e5ff", "#39ff14", "#ff00d4", "#ff8c00", "#7c4dff", "#00ffa3", "#ff5c8a", "#4dd2ff", "#c6ff00", "#ffffff"];
 

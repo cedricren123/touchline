@@ -1,74 +1,187 @@
 @import "tailwindcss";
 
 @theme inline {
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-  --color-pitch: #0f7a3d;
-  --color-turf: #13a350;
-  --color-chalk: #f5f5f0;
-  --color-led: #ffd400;
-  --color-night: #05080d;
+  --font-pixel: var(--font-press-start), ui-monospace, monospace;
+  --font-crt: var(--font-vt323), ui-monospace, monospace;
+  --color-asphalt: #0b0b0d;
+  --color-tarmac: #17171c;
+  --color-neon: #ffe600;
+  --color-hot: #ff2a2a;
+  --color-cyan: #00e5ff;
+  --color-lime: #39ff14;
+}
+
+* {
+  border-radius: 0 !important;
 }
 
 html,
 body {
-  background: var(--color-night);
-  color: var(--color-chalk);
+  background: var(--color-asphalt);
+  color: #f2f2f2;
+  font-family: var(--font-crt);
+  font-size: 22px;
+  line-height: 1.15;
 }
 
-/* Floodlit stadium backdrop with mown-grass stripes at the bottom */
-.stadium {
-  background:
-    radial-gradient(ellipse 60% 40% at 15% -5%, rgba(255, 255, 220, 0.16), transparent 70%),
-    radial-gradient(ellipse 60% 40% at 85% -5%, rgba(255, 255, 220, 0.16), transparent 70%),
-    linear-gradient(180deg, #05080d 0%, #07120c 55%, #0a2615 100%);
-}
-.pitch-stripes {
-  background: repeating-linear-gradient(
-    90deg,
-    rgba(19, 163, 80, 0.07) 0 60px,
-    rgba(19, 163, 80, 0.02) 60px 120px
-  );
+/* CRT scanlines */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 100;
+  background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.28) 0 2px, transparent 2px 4px);
+  mix-blend-mode: multiply;
 }
 
-.led {
-  font-family: var(--font-geist-mono), ui-monospace, monospace;
-  color: var(--color-led);
-  text-shadow: 0 0 12px rgba(255, 212, 0, 0.55);
-  letter-spacing: 0.04em;
+.pixel {
+  font-family: var(--font-pixel);
+  letter-spacing: 0.02em;
+}
+
+/* Red/white kerb stripe */
+.kerb {
+  height: 12px;
+  background: repeating-linear-gradient(90deg, #e10600 0 28px, #f2f2f2 28px 56px);
+}
+.kerb-v {
+  width: 10px;
+  background: repeating-linear-gradient(180deg, #e10600 0 20px, #f2f2f2 20px 40px);
+}
+
+/* Chequered flag pattern */
+.chequer {
+  background-color: #f2f2f2;
+  background-image: conic-gradient(#000 25%, transparent 0 50%, #000 0 75%, transparent 0);
+  background-size: 16px 16px;
+}
+
+.glow-neon {
+  color: var(--color-neon);
+  text-shadow: 3px 3px 0 #b30000, 0 0 18px rgba(255, 230, 0, 0.45);
+}
+.glow-cyan {
+  color: var(--color-cyan);
+  text-shadow: 0 0 12px rgba(0, 229, 255, 0.6);
+}
+
+.pixel-box {
+  border: 4px solid #f2f2f2;
+  box-shadow: 6px 6px 0 #000, inset 0 0 0 2px #000;
+}
+
+.btn-arcade {
+  font-family: var(--font-pixel);
+  background: var(--color-hot);
+  color: #fff;
+  border: 4px solid #fff;
+  box-shadow: 6px 6px 0 #000;
+  text-shadow: 2px 2px 0 #000;
+  transition: transform 0.05s;
+}
+.btn-arcade:hover {
+  background: #ff4747;
+}
+.btn-arcade:active {
+  transform: translate(4px, 4px);
+  box-shadow: 2px 2px 0 #000;
+}
+.btn-arcade:disabled {
+  opacity: 0.6;
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+.blink {
+  animation: blink 1s steps(1) infinite;
+}
+
+@keyframes count-pop {
+  0% {
+    transform: scale(3);
+    opacity: 0;
+  }
+  30% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+.count-pop {
+  animation: count-pop 0.7s steps(6) both;
 }
 
 @keyframes slide-in {
   from {
+    transform: translateX(-40px);
     opacity: 0;
-    transform: translateY(-14px) scale(0.98);
   }
   to {
-    opacity: 1;
     transform: none;
+    opacity: 1;
   }
 }
 .slide-in {
-  animation: slide-in 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: slide-in 0.4s steps(5) both;
 }
 
-@keyframes goal-flash {
-  0% {
-    box-shadow: 0 0 0 0 rgba(255, 212, 0, 0.7);
+@keyframes idle {
+  50% {
+    transform: translateY(-1px);
   }
+}
+.car-idle {
+  animation: idle 0.18s steps(1) infinite;
+}
+
+@keyframes spin360 {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.spin360 {
+  animation: spin360 0.8s steps(8) 2;
+}
+
+@keyframes speed-lines {
+  from {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(-60px);
+  }
+}
+.speed-lines {
+  animation: speed-lines 0.6s steps(4) 3;
+}
+
+@keyframes flash-row {
+  0%,
   100% {
-    box-shadow: 0 0 0 18px rgba(255, 212, 0, 0);
+    background: transparent;
+  }
+  50% {
+    background: rgba(255, 230, 0, 0.25);
   }
 }
-.goal-flash {
-  animation: goal-flash 1s ease-out 2;
+.flash-row {
+  animation: flash-row 0.5s steps(2) 3;
 }
 
-@keyframes ball-bounce {
-  0%, 100% { transform: translateY(0) rotate(0); }
-  50% { transform: translateY(-10px) rotate(180deg); }
-}
-.ball-bounce {
-  display: inline-block;
-  animation: ball-bounce 0.8s ease-in-out infinite;
+@keyframes drive {
+  from {
+    transform: translateX(-80px);
+  }
+  to {
+    transform: translateX(420px);
+  }
 }
