@@ -58,7 +58,7 @@ export default function Live({ start }: { start: string }) {
 
   useEffect(() => {
     if (!banner) return;
-    const t = setTimeout(() => setBanner(null), 2800);
+    const t = setTimeout(() => setBanner(null), 3500);
     return () => clearTimeout(t);
   }, [banner]);
 

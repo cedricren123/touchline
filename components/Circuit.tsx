@@ -16,7 +16,7 @@ export const TRACK_D =
 
 const SAMPLES = 1600;
 const CRUISE = 1 / 40; // laps per second for the whole field
-const CATCH_UP = 0.075; // extra laps/sec a scoring car can gain
+const CATCH_UP = 0.03; // extra laps/sec a scoring car can gain
 const MIN_SPACING = 0.02; // min gap between consecutive cars (laps)
 
 type Pt = { x: number; y: number };
