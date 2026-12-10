@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import type { Car, Kind, RaceEvent } from "@/lib/race-types";
+import { fanCap, fanPoints, totalPoints, type Car, type FanBoost, type Kind, type RaceEvent } from "@/lib/race-types";
 
 /* ------------------------------------------------------------------ *
  * Top-down pixel race circuit, rendered on a low-res canvas.
@@ -40,6 +40,7 @@ interface Sim {
   y?: number;
   livery: string;
   decor: string[];
+  fan: number; // 0..1 of fan cap
 }
 
 export interface Overtake {
@@ -95,32 +96,36 @@ const FX_LABEL: Record<Kind, [string, string]> = {
 export default function Circuit({
   cars,
   latest,
+  boost = null,
   tilt = false,
   onOvertake,
   className = "",
 }: {
   cars: Car[];
   latest: RaceEvent | null;
+  boost?: FanBoost | null;
   tilt?: boolean;
   onOvertake?: (o: Overtake) => void;
   className?: string;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sims = useRef(new Map<string, Sim>());
+  const sparkQueue = useRef<string[]>([]);
   const overtakeRef = useRef(onOvertake);
   overtakeRef.current = onOvertake;
 
   // Sync race targets from standings.
   useEffect(() => {
     const map = sims.current;
-    const leader = cars[0]?.points ?? 0;
-    const last = cars[cars.length - 1]?.points ?? 0;
+    const leader = cars[0] ? totalPoints(cars[0]) : 0;
+    const last = cars.length ? totalPoints(cars[cars.length - 1]) : 0;
     const spread = leader - last;
     const scale = spread > 0 ? Math.min(0.012, 0.72 / spread) : 0.012;
     let prev = Infinity;
     const seen = new Set<string>();
     cars.slice(0, 16).forEach((c, i) => {
-      let t = -(leader - c.points) * scale;
+      let t = -(leader - totalPoints(c)) * scale;
+      const fan = fanCap(c) > 0 ? Math.min(1, fanPoints(c) / fanCap(c)) : 0;
       if (t > prev - MIN_SPACING) t = prev - MIN_SPACING;
       prev = t;
       seen.add(c.id);
@@ -132,8 +137,9 @@ export default function Circuit({
         s.code = code(c.display_name);
         s.livery = c.livery ?? "solid";
         s.decor = c.decor ?? [];
+        s.fan = fan;
       } else {
-        map.set(c.id, { id: c.id, color: c.color, code: code(c.display_name), d: t, target: t, lane: 0, pos: i + 1, hold: 0, trail: [], phase: Math.random() * 6.28, livery: c.livery ?? "solid", decor: c.decor ?? [] });
+        map.set(c.id, { id: c.id, color: c.color, code: code(c.display_name), d: t, target: t, lane: 0, pos: i + 1, hold: 0, trail: [], phase: Math.random() * 6.28, livery: c.livery ?? "solid", decor: c.decor ?? [], fan });
       }
     });
     for (const id of map.keys()) if (!seen.has(id)) map.delete(id);
@@ -148,6 +154,11 @@ export default function Circuit({
     if (latest.kind === "pit") s.hold = 1.6;
     if (latest.kind === "spin") s.hold = 1.2;
   }, [latest]);
+
+  // Fan boost sparks.
+  useEffect(() => {
+    if (boost) sparkQueue.current.push(boost.car_id);
+  }, [boost]);
 
   // Render loop.
   useEffect(() => {
@@ -222,6 +233,15 @@ export default function Circuit({
 
       // Draw
       excite = Math.max(0, excite - dt * 0.35);
+      for (const id of sparkQueue.current.splice(0)) {
+        const sp = sims.current.get(id);
+        if (sp?.x === undefined || sp.y === undefined) continue;
+        for (let i = 0; i < 10; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const v = 25 + Math.random() * 35;
+          particles.push({ x: sp.x, y: sp.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 30, c: i % 2 ? "#00e5ff" : "#ffe600", life: 0.5 + Math.random() * 0.3 });
+        }
+      }
       g.drawImage(scene.bg, 0, 0);
       drawAmbient(g, now, scene.fans, excite, scene.start);
       const drawList = [...list].sort((a, b) => a.d - b.d); // leaders on top
@@ -284,6 +304,12 @@ export default function Circuit({
         g.fillStyle = s.pos === 1 ? "#000" : s.color;
         g.fillText(tag, tx + 2, ty + 9.5);
         if (s.decor.includes("crown")) drawCrown(g, x, ty - 7);
+        if (s.fan > 0) {
+          g.fillStyle = "#000";
+          g.fillRect(x - 10, y + 10, 20, 4);
+          g.fillStyle = "#00e5ff";
+          g.fillRect(x - 9, y + 11, Math.max(1, Math.round(18 * s.fan)), 2);
+        }
 
         // Event pop-up: label + points float
         if (fx) {

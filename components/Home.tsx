@@ -2,6 +2,7 @@
 
 import { useRace } from "./useRace";
 import { useLap } from "./useLap";
+import { useBoost } from "./useBoost";
 import JoinPanel from "./JoinPanel";
 import TimingTower from "./TimingTower";
 import Circuit from "./Circuit";
@@ -10,9 +11,10 @@ import { useMyCar } from "./myCar";
 import { useRef } from "react";
 
 export default function Home({ start, serverNow }: { start: string; serverNow?: number }) {
-  const { cars, events, latest } = useRace();
+  const { cars, events, latest, boost: fanBoost } = useRace();
   const { label } = useLap(start, serverNow);
   const myId = useMyCar();
+  const { boost, pops, cooling } = useBoost();
   const towerRef = useRef<HTMLDivElement>(null);
   const myPos = myId ? cars.findIndex((c) => c.id === myId) : -1;
 
@@ -42,7 +44,7 @@ export default function Home({ start, serverNow }: { start: string; serverNow?: 
             {/^\d+$/.test(label) && <span className="text-white/50">/90</span>}
           </div>
           <div className="mx-auto mt-6 border-4 border-white bg-black shadow-[6px_6px_0_#000]">
-            <Circuit cars={cars} latest={latest} />
+            <Circuit cars={cars} latest={latest} boost={fanBoost} />
           </div>
           <p className="mx-auto mt-5 max-w-md text-2xl text-white/75">
             Every commit you push tonight moves your car. Features open DRS. Fixes are pit stops. Reverts spin you out.
@@ -50,7 +52,7 @@ export default function Home({ start, serverNow }: { start: string; serverNow?: 
         </header>
 
         <div className="mt-8">
-          <JoinPanel cars={cars} events={events} />
+          <JoinPanel cars={cars} events={events} onBoost={boost} pops={pops} cooling={cooling} />
         </div>
 
         <section className="mt-10">
@@ -61,7 +63,7 @@ export default function Home({ start, serverNow }: { start: string; serverNow?: 
             </span>
           </div>
           <div ref={towerRef} className="scroll-retro relative max-h-[26rem] overflow-y-auto border-4 border-white bg-black p-1">
-            <TimingTower cars={cars} limit={500} highlight={myId} />
+            <TimingTower cars={cars} limit={500} highlight={myId} onBoost={boost} pops={pops} />
           </div>
           {myPos > 7 && (
             <button onClick={jumpToMe} className="pixel mt-2 w-full border-4 border-[var(--color-neon)] py-2 text-[10px] text-[var(--color-neon)] hover:bg-[var(--color-neon)] hover:text-black">

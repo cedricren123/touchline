@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
-import type { Car, RaceEvent } from "@/lib/race-types";
+import { totalPoints, type Car, type FanBoost, type RaceEvent } from "@/lib/race-types";
 
 /** Live race state: cars (sorted), latest events, plus a /api/tick heartbeat every 30s. */
 export function useRace({ eventLimit = 30 } = {}) {
@@ -10,6 +10,7 @@ export function useRace({ eventLimit = 30 } = {}) {
   const [events, setEvents] = useState<RaceEvent[]>([]);
   const [latest, setLatest] = useState<RaceEvent | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const [boost, setBoost] = useState<FanBoost | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -39,6 +40,9 @@ export function useRace({ eventLimit = 30 } = {}) {
         setEvents((prev) => [row, ...prev.filter((x) => x.id !== row.id)].slice(0, eventLimit));
         setLatest(row);
       })
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "fan_boosts" }, (p) => {
+        setBoost(p.new as FanBoost);
+      })
       .subscribe();
 
     const beat = () => fetch("/api/tick", { method: "POST" }).catch(() => {});
@@ -53,9 +57,9 @@ export function useRace({ eventLimit = 30 } = {}) {
   }, [eventLimit]);
 
   const sorted = useMemo(
-    () => [...cars].sort((a, b) => b.points - a.points || b.commits - a.commits || a.created_at.localeCompare(b.created_at)),
+    () => [...cars].sort((a, b) => totalPoints(b) - totalPoints(a) || b.points - a.points || b.commits - a.commits || a.created_at.localeCompare(b.created_at)),
     [cars],
   );
 
-  return { cars: sorted, events, latest, loaded };
+  return { cars: sorted, events, latest, loaded, boost };
 }

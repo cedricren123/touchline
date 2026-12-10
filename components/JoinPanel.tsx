@@ -2,14 +2,26 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
-import type { Car, RaceEvent } from "@/lib/race-types";
+import { fanCap, fanPoints, totalPoints, type Car, type RaceEvent } from "@/lib/race-types";
 import { balance } from "@/lib/shop";
 import Garage, { CarPreview } from "./Garage";
 import { setMine, useMyCar } from "./myCar";
 
 const WARMUP = ["WARMING TYRES…", "FUELLING UP…", "CHECKING THE TELEMETRY…", "LINING UP ON THE GRID…"];
 
-export default function JoinPanel({ cars, events }: { cars: Car[]; events: RaceEvent[] }) {
+export default function JoinPanel({
+  cars,
+  events,
+  onBoost,
+  pops = {},
+  cooling = false,
+}: {
+  cars: Car[];
+  events: RaceEvent[];
+  onBoost?: (carId: string) => void;
+  pops?: Record<string, number>;
+  cooling?: boolean;
+}) {
   const carId = useMyCar();
   const [repo, setRepo] = useState("");
   const [loading, setLoading] = useState(false);
@@ -24,6 +36,19 @@ export default function JoinPanel({ cars, events }: { cars: Car[]; events: RaceE
     const t = setInterval(() => setWarm((w) => (w + 1) % WARMUP.length), 1600);
     return () => clearInterval(t);
   }, [loading]);
+
+  // Desktop: spacebar boosts your own car (not while typing).
+  useEffect(() => {
+    if (!carId || !onBoost) return;
+    const onKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement)?.tagName;
+      if (e.code !== "Space" || tag === "INPUT" || tag === "TEXTAREA" || tag === "BUTTON") return;
+      e.preventDefault();
+      onBoost(carId);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [carId, onBoost]);
 
   // My latest commentary: from live events if present, otherwise fetch once.
   useEffect(() => {
@@ -94,14 +119,40 @@ export default function JoinPanel({ cars, events }: { cars: Car[]; events: RaceE
           </div>
           <div className="mt-4 grid grid-cols-4 gap-2 text-center">
             <Stat label="POS" value={`P${pos + 1}`} hot />
-            <Stat label="PTS" value={String(me.points)} />
-            <Stat label="GAP" value={ahead ? `-${ahead.points - me.points}` : "LEAD"} />
+            <Stat label="PTS" value={String(totalPoints(me))} />
+            <Stat label="GAP" value={ahead ? `-${Math.round((totalPoints(ahead) - totalPoints(me)) * 10) / 10}` : "LEAD"} />
             <Stat label="COINS" value={String(balance(me))} />
           </div>
           {myLine?.commentary && (
             <p className="mt-4 border-l-4 border-[var(--color-cyan)] pl-3 text-2xl leading-tight text-white/90">
               “{myLine.commentary}”
             </p>
+          )}
+          {onBoost && (
+            <div className="mt-4">
+              <button
+                onClick={() => onBoost(me.id)}
+                className={`pixel relative w-full border-4 border-white py-5 text-base shadow-[6px_6px_0_#000] transition active:translate-x-1 active:translate-y-1 active:shadow-[2px_2px_0_#000] sm:text-lg ${
+                  cooling ? "bg-[#0a6b7a] text-white/70" : "bg-[var(--color-cyan)] text-black"
+                }`}
+              >
+                ⚡ TAP TO BOOST ⚡
+                {pops[me.id] && <span key={pops[me.id]} className="boost-pop !text-sm">+0.2</span>}
+              </button>
+              <div className="mt-2 flex items-center gap-2 text-lg text-white/60">
+                <span>FANS</span>
+                <div className="h-3 flex-1 border-2 border-white/40 bg-black">
+                  <div
+                    className="h-full bg-[var(--color-cyan)] transition-all"
+                    style={{ width: `${fanCap(me) > 0 ? Math.min(100, (fanPoints(me) / fanCap(me)) * 100) : 0}%` }}
+                  />
+                </div>
+                <span className="tabular-nums">
+                  {fanPoints(me)}/{Math.round(fanCap(me) * 10) / 10}
+                </span>
+              </div>
+              <p className="hidden text-center text-lg text-white/40 sm:block">or press SPACE · fan points capped at 10% of your code points</p>
+            </div>
           )}
           <button onClick={() => setGarage(true)} className="btn-arcade mt-4 w-full px-4 py-3 text-xs sm:text-sm">
             🔧 GARAGE · CUSTOMISE YOUR CAR

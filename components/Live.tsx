@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { useRace } from "./useRace";
 import { useLap } from "./useLap";
+import Garage from "./Garage";
+import { useMyCar } from "./myCar";
 import TimingTower from "./TimingTower";
 import Circuit, { type Overtake } from "./Circuit";
 import { KIND_LABEL, type Kind } from "@/lib/race-types";
@@ -29,7 +31,10 @@ function speak(text: string) {
 }
 
 export default function Live({ start, serverNow }: { start: string; serverNow?: number }) {
-  const { cars, events, latest } = useRace({ eventLimit: 12 });
+  const { cars, events, latest, boost } = useRace({ eventLimit: 12 });
+  const myId = useMyCar();
+  const [garage, setGarage] = useState(false);
+  const myCar = cars.find((c) => c.id === myId);
   const [voice, setVoice] = useState(false);
   const voiceRef = useRef(voice);
   voiceRef.current = voice;
@@ -91,6 +96,7 @@ export default function Live({ start, serverNow }: { start: string; serverNow?: 
 
   return (
     <main className="flex h-screen flex-col overflow-hidden">
+      {garage && myCar && <Garage car={myCar} onClose={() => setGarage(false)} />}
       <div className="kerb" />
       {/* Top bar */}
       <header className="flex items-center justify-between gap-6 border-b-4 border-white bg-black px-6 py-3">
@@ -100,6 +106,15 @@ export default function Live({ start, serverNow }: { start: string; serverNow?: 
           <span className="pixel text-sm text-[var(--color-hot)]">YOUR CODE IS RACING</span>
         </div>
         <div className="flex items-center gap-6">
+          {myCar ? (
+            <button onClick={() => setGarage(true)} className="pixel border-4 border-white/40 px-3 py-2 text-xs text-white/70 hover:border-white hover:text-white">
+              🔧 GARAGE
+            </button>
+          ) : (
+            <a href="/" className="pixel border-4 border-white/40 px-3 py-2 text-xs text-white/70 hover:border-white hover:text-white">
+              🔧 GARAGE
+            </a>
+          )}
           <button
             onClick={() => {
               const n = !voice;
@@ -121,7 +136,7 @@ export default function Live({ start, serverNow }: { start: string; serverNow?: 
       <div className="flex min-h-0 flex-1">
         {/* Track */}
         <section className="relative flex min-w-0 flex-1 items-center justify-center overflow-hidden bg-[#071a0e] p-4">
-          <Circuit cars={cars} latest={latest} tilt onOvertake={onOvertake} className="w-full max-w-[1400px]" />
+          <Circuit cars={cars} latest={latest} boost={boost} tilt onOvertake={onOvertake} className="w-full max-w-[1400px]" />
           {!cars.length && (
             <div className="pixel absolute inset-0 grid place-items-center text-2xl text-white/70">
               <span className="blink">WAITING FOR CARS…</span>

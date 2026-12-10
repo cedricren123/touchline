@@ -201,3 +201,26 @@ body::after {
   background: var(--color-neon);
   border: 2px solid #000;
 }
+
+/* Fan boost "+0.2" pop */
+@keyframes boost-pop {
+  from {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+  to {
+    opacity: 0;
+    transform: translate(-50%, -28px);
+  }
+}
+.boost-pop {
+  position: absolute;
+  left: 50%;
+  top: -6px;
+  pointer-events: none;
+  font-family: var(--font-pixel);
+  font-size: 10px;
+  color: var(--color-cyan);
+  text-shadow: 2px 2px 0 #000;
+  animation: boost-pop 0.7s steps(5) forwards;
+}

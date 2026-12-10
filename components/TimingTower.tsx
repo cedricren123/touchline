@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef } from "react";
-import type { Car } from "@/lib/race-types";
+import { fanPoints, totalPoints, type Car } from "@/lib/race-types";
 
 /** F1-style timing tower. Rows glide to their new slot when positions swap (FLIP). */
 export default function TimingTower({
@@ -9,14 +9,19 @@ export default function TimingTower({
   limit = 10,
   highlight,
   big = false,
+  onBoost,
+  pops = {},
 }: {
   cars: Car[];
   limit?: number;
   highlight?: string | null;
   big?: boolean;
+  onBoost?: (carId: string) => void;
+  pops?: Record<string, number>;
 }) {
   const rows = cars.slice(0, limit);
-  const leader = rows[0]?.points ?? 0;
+  const leader = rows[0] ? totalPoints(rows[0]) : 0;
+  const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
   const refs = useRef(new Map<string, HTMLLIElement>());
   const lastTop = useRef(new Map<string, number>());
   const lastPos = useRef(new Map<string, number>());
@@ -85,11 +90,26 @@ export default function TimingTower({
             )}
             <span className="truncate uppercase">{c.display_name}</span>
           </span>
-          <span className="text-right tabular-nums">
-            <span className="text-[var(--color-neon)]">{c.points}</span>
-            <span className={`ml-2 inline-block text-white/50 ${big ? "w-24" : "w-16"}`}>
-              {i === 0 ? "LEADER" : `+${leader - c.points}`}
+          <span className="flex items-center justify-end gap-2 text-right tabular-nums">
+            <span>
+              <span className="text-[var(--color-neon)]">{c.points}</span>
+              {fanPoints(c) > 0 && (
+                <span className={`${big ? "text-2xl" : "text-lg"} text-[var(--color-cyan)]`}> + {fmt(fanPoints(c))} fans</span>
+              )}
             </span>
+            <span className={`inline-block text-white/50 ${big ? "w-24" : "w-14"}`}>
+              {i === 0 ? "LEADER" : `+${fmt(Math.round((leader - totalPoints(c)) * 10) / 10)}`}
+            </span>
+            {onBoost && (
+              <button
+                onClick={() => onBoost(c.id)}
+                aria-label={`Boost ${c.display_name}`}
+                className="pixel relative shrink-0 border-2 border-[var(--color-cyan)] px-1.5 py-1 text-[8px] leading-none text-[var(--color-cyan)] hover:bg-[var(--color-cyan)] hover:text-black active:translate-y-px"
+              >
+                ⚡BOOST
+                {pops[c.id] && <span key={pops[c.id]} className="boost-pop">+0.2</span>}
+              </button>
+            )}
           </span>
         </li>
       ))}
