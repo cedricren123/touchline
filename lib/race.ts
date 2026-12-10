@@ -74,7 +74,7 @@ async function commentate(items: Pending[]): Promise<string[] | null> {
     .join("\n");
   const prompt = `You are an excited British F1 TV commentator. A hackathon is a race: each builder's GitHub repo is a car, each commit moves it forward.
 Event kinds: drs = big feature (overtake on the straight), tyres = refactor/config (pit for fresh tyres), pit = bug fix (pit stop), spin = revert, track_limits = WIP/hacky commit, lap = steady progress.
-Write ONE commentary line per event: max 20 words, use the builder's name, specific to what the commit did, playful and kind, never mocking.
+Write ONE commentary line per event: max 20 words, use the builder's name, specific to what the commit did, playful and kind, never mocking. Refer to builders by name; never use gendered pronouns (use "they" if needed).
 Return ONLY JSON: {"lines": [string, ...]} with exactly ${items.length} lines in the same order.
 
 Events:

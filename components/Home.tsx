@@ -3,10 +3,10 @@
 import { useRace } from "./useRace";
 import JoinPanel from "./JoinPanel";
 import TimingTower from "./TimingTower";
-import PixelCar from "./PixelCar";
+import Circuit from "./Circuit";
 
 export default function Home() {
-  const { cars, events } = useRace();
+  const { cars, events, latest } = useRace();
 
   return (
     <main className="flex flex-1 flex-col">
@@ -20,10 +20,8 @@ export default function Home() {
             WALL
           </h1>
           <p className="pixel mt-5 text-xs text-[var(--color-hot)] sm:text-sm">YOUR CODE IS RACING</p>
-          <div className="relative mx-auto mt-6 h-12 w-full max-w-sm overflow-hidden border-y-4 border-dashed border-white/20">
-            <div className="absolute top-1 animate-[drive_6s_linear_infinite]">
-              <PixelCar color="#ff2a2a" size={64} />
-            </div>
+          <div className="mx-auto mt-6 border-4 border-white bg-black shadow-[6px_6px_0_#000]">
+            <Circuit cars={cars} latest={latest} />
           </div>
           <p className="mx-auto mt-5 max-w-md text-2xl text-white/75">
             Every commit you push tonight moves your car. Features open DRS. Fixes are pit stops. Reverts spin you out.

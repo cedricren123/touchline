@@ -4,8 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { useRace } from "./useRace";
 import TimingTower from "./TimingTower";
-import PixelCar from "./PixelCar";
-import { KIND_LABEL, type Car, type Kind, type RaceEvent } from "@/lib/race-types";
+import Circuit, { type Overtake } from "./Circuit";
+import { KIND_LABEL, type Kind } from "@/lib/race-types";
 
 const KIND_COLOR: Record<Kind, string> = {
   drs: "var(--color-lime)",
@@ -41,83 +41,13 @@ function useLap(startIso: string) {
   return { lap: mins + 1, label: String(mins + 1).padStart(2, "0") };
 }
 
-/** Per-car transient effect, triggered by the latest event for that car. */
-function useCarFx(latest: RaceEvent | null) {
-  const [fx, setFx] = useState<Record<string, { kind: Kind; key: number }>>({});
-  useEffect(() => {
-    if (!latest) return;
-    setFx((f) => ({ ...f, [latest.car_id]: { kind: latest.kind, key: latest.id } }));
-    const t = setTimeout(() => setFx((f) => {
-      const n = { ...f };
-      if (n[latest.car_id]?.key === latest.id) delete n[latest.car_id];
-      return n;
-    }), 4000);
-    return () => clearTimeout(t);
-  }, [latest]);
-  return fx;
-}
-
-function Lane({ car, pos, leader, fx }: { car: Car; pos: number; leader: number; fx?: { kind: Kind; key: number } }) {
-  // Position on the track: 0..1 relative to leader (leader sits near the line).
-  const pct = leader > 0 ? Math.max(0, car.points) / leader : 0;
-  const [paused, setPaused] = useState(false);
-  const [shown, setShown] = useState(pct);
-
-  // Pit stop: hold the car still for a moment before it moves up.
-  useEffect(() => {
-    if (fx?.kind === "pit") {
-      setPaused(true);
-      const t = setTimeout(() => {
-        setPaused(false);
-        setShown(pct);
-      }, 1800);
-      return () => clearTimeout(t);
-    }
-    if (!paused) setShown(pct);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pct, fx?.key]);
-
-  return (
-    <div className="relative flex h-full items-center border-b-2 border-dashed border-white/15">
-      <div className="pixel absolute left-2 z-10 text-sm text-white/40">{pos}</div>
-      <div
-        className="absolute top-1/2 flex items-center"
-        style={{
-          left: `calc(3.5rem + ${shown} * (100% - 3.5rem - 400px))`,
-          transform: "translateY(-50%)",
-          transition: "left 2.2s cubic-bezier(.25,.8,.25,1)",
-        }}
-      >
-        {fx?.kind === "drs" && (
-          <div key={fx.key} className="speed-lines absolute -left-14 flex flex-col gap-1.5">
-            <span className="block h-1 w-12 bg-[var(--color-lime)]" />
-            <span className="ml-4 block h-1 w-8 bg-white" />
-            <span className="block h-1 w-12 bg-[var(--color-lime)]" />
-          </div>
-        )}
-        <div key={fx?.kind === "spin" ? fx.key : "car"} className={fx?.kind === "spin" ? "spin360" : "car-idle"}>
-          <PixelCar color={car.color} size={112} />
-        </div>
-        {car.avatar_url && (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={car.avatar_url} alt="" className="ml-1 h-9 w-9 border-2 border-white [image-rendering:pixelated]" />
-        )}
-        <span className="ml-2 max-w-52 truncate text-3xl uppercase" style={{ color: car.color }}>
-          {car.display_name}
-        </span>
-        {fx?.kind === "pit" && <span className="ml-2 text-3xl">🔧</span>}
-        {fx?.kind === "track_limits" && <span className="ml-2 text-3xl">🟨</span>}
-      </div>
-    </div>
-  );
-}
-
 export default function Live({ start }: { start: string }) {
   const { cars, events, latest } = useRace({ eventLimit: 12 });
   const [voice, setVoice] = useState(false);
   const voiceRef = useRef(voice);
   voiceRef.current = voice;
-  const fx = useCarFx(latest);
+  const [banner, setBanner] = useState<{ text: string; key: number } | null>(null);
+  const lastSpoken = useRef(0);
   const { label } = useLap(start);
   const [origin, setOrigin] = useState("");
   useEffect(() => setOrigin(window.location.origin), []);
@@ -126,10 +56,27 @@ export default function Live({ start }: { start: string }) {
     if (latest?.commentary && voiceRef.current) speak(latest.commentary);
   }, [latest]);
 
-  const grid = cars.slice(0, 12);
-  const leader = Math.max(1, grid[0]?.points ?? 1);
+  useEffect(() => {
+    if (!banner) return;
+    const t = setTimeout(() => setBanner(null), 2800);
+    return () => clearTimeout(t);
+  }, [banner]);
+
   const byId = new Map(cars.map((c) => [c.id, c]));
+  const byIdRef = useRef(byId);
+  byIdRef.current = byId;
   const [newest, ...older] = events;
+
+  function onOvertake(o: Overtake) {
+    const a = byIdRef.current.get(o.passer)?.display_name?.toUpperCase();
+    const b = byIdRef.current.get(o.passed)?.display_name?.toUpperCase();
+    if (!a || !b) return;
+    setBanner({ text: `${a} PASSES ${b} FOR P${o.pos}`, key: o.key });
+    if (voiceRef.current && Date.now() - lastSpoken.current > 4000) {
+      lastSpoken.current = Date.now();
+      speak(`And ${a.toLowerCase()} goes past ${b.toLowerCase()} for P${o.pos}!`);
+    }
+  }
 
   return (
     <main className="flex h-screen flex-col overflow-hidden">
@@ -162,18 +109,18 @@ export default function Live({ start }: { start: string }) {
 
       <div className="flex min-h-0 flex-1">
         {/* Track */}
-        <section className="relative flex min-w-0 flex-1 flex-col bg-[var(--color-asphalt)]">
-          <div className="absolute inset-y-0 right-0 w-4 chequer opacity-80" aria-hidden />
-          <div className="grid min-h-0 flex-1" style={{ gridTemplateRows: `repeat(${Math.max(grid.length, 6)}, minmax(0, 1fr))` }}>
-            {grid.map((c, i) => (
-              <Lane key={c.id} car={c} pos={i + 1} leader={leader} fx={fx[c.id]} />
-            ))}
-            {!grid.length && (
-              <div className="row-span-6 grid place-items-center pixel text-2xl text-white/50">
-                <span className="blink">WAITING FOR CARS…</span>
-              </div>
-            )}
-          </div>
+        <section className="relative flex min-w-0 flex-1 items-center justify-center overflow-hidden bg-[#071a0e] p-4">
+          <Circuit cars={cars} latest={latest} tilt onOvertake={onOvertake} className="w-full max-w-[1400px]" />
+          {!cars.length && (
+            <div className="pixel absolute inset-0 grid place-items-center text-2xl text-white/70">
+              <span className="blink">WAITING FOR CARS…</span>
+            </div>
+          )}
+          {banner && (
+            <div key={banner.key} className="count-pop pixel pointer-events-none absolute left-1/2 top-6 -translate-x-1/2 whitespace-nowrap border-4 border-white bg-[var(--color-hot)] px-5 py-3 text-xl text-white shadow-[6px_6px_0_#000]">
+              <span className="text-[var(--color-neon)]">OVERTAKE!</span> {banner.text}
+            </div>
+          )}
         </section>
 
         {/* Timing tower + QR */}
@@ -183,7 +130,7 @@ export default function Live({ start }: { start: string }) {
             <span>PTS · GAP</span>
           </div>
           <div className="min-h-0 flex-1 overflow-hidden p-1">
-            <TimingTower cars={cars} limit={12} big />
+            <TimingTower cars={cars} limit={12} big={cars.length <= 6} />
           </div>
           <div className="flex items-center gap-4 border-t-4 border-white p-4">
             <div className="bg-white p-2">
