@@ -30,9 +30,15 @@ export default function Home({ start, serverNow }: { start: string; serverNow?: 
       <div className="kerb" />
       <div className="mx-auto flex w-full max-w-xl flex-1 flex-col px-4 pb-10 pt-8 sm:pt-14">
         <header className="relative text-center">
-          <a href="#rules" className="pixel absolute -top-4 right-0 border-4 border-white bg-black px-2 py-1.5 text-[9px] hover:bg-white hover:text-black sm:-top-8 sm:text-[10px]">
-            ? RULES
-          </a>
+          <div className="-mt-4 mb-5 flex justify-end gap-2 sm:-mt-8">
+            <a href="/live" className="pixel flex items-center gap-1.5 border-4 border-white bg-[var(--color-cyan)] px-2 py-1.5 text-[9px] text-black hover:bg-white sm:text-[10px]">
+              <span className="blink inline-block h-2 w-2 bg-[var(--color-hot)]" />
+              📺 BIG SCREEN
+            </a>
+            <a href="#rules" className="pixel border-4 border-white bg-black px-2 py-1.5 text-[9px] hover:bg-white hover:text-black sm:text-[10px]">
+              ? RULES
+            </a>
+          </div>
           <div className="chequer mx-auto mb-6 h-6 w-40" />
           <h1 className="pixel glow-neon text-5xl leading-none sm:text-7xl">
             PIT
@@ -73,8 +79,12 @@ export default function Home({ start, serverNow }: { start: string; serverNow?: 
               ▼ JUMP TO MY CAR · P{myPos + 1}
             </button>
           )}
-          <a href="/live" className="mt-4 block text-center text-2xl text-[var(--color-cyan)] underline">
-            ► WATCH THE BIG SCREEN
+          <a
+            href="/live"
+            className="pixel mt-5 flex items-center justify-center gap-3 border-4 border-white bg-[var(--color-cyan)] px-3 py-4 text-xs text-black shadow-[6px_6px_0_#000] transition hover:bg-white active:translate-x-1 active:translate-y-1 active:shadow-[2px_2px_0_#000] sm:text-base"
+          >
+            <span className="blink inline-block h-3 w-3 bg-[var(--color-hot)]" />
+            📺 WATCH THE BIG SCREEN ►
           </a>
         </section>
 
