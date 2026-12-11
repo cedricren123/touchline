@@ -109,7 +109,8 @@ ${list}`;
   return null;
 }
 
-const THROTTLE_MS = 20_000;
+// Per-car poll throttle: fast for small grids (live pages tick every 10s), slower for big ones to protect the GitHub rate limit.
+const throttleMs = (cars: number) => Math.min(60_000, Math.max(8_000, cars * 1_500));
 const FINAL_TICK_MS = 5 * 60_000;
 
 export interface RaceWindow {
@@ -155,7 +156,7 @@ export async function tickRace(race: RaceWindow, carIds?: string[], force = fals
   if (error) throw error;
 
   const due = (cars as Car[]).filter(
-    (c) => force || !c.last_checked || nowMs - new Date(c.last_checked).getTime() > THROTTLE_MS,
+    (c) => force || !c.last_checked || nowMs - new Date(c.last_checked).getTime() > throttleMs(cars?.length ?? 0),
   );
   if (!due.length) return { checked: 0, inserted: 0 };
 

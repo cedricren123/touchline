@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { totalPoints, type Car, type FanBoost, type RaceEvent } from "@/lib/race-types";
-import type { Race } from "@/lib/race-status";
+import { raceStatus, type Race } from "@/lib/race-status";
 
 /** Live state for one race: cars (sorted), latest events, fan boosts, plus a /api/tick heartbeat. */
 export function useRace(initialRace: Race, { eventLimit = 30, tick = true } = {}) {
@@ -14,6 +14,12 @@ export function useRace(initialRace: Race, { eventLimit = 30, tick = true } = {}
   const [loaded, setLoaded] = useState(false);
   const [boost, setBoost] = useState<FanBoost | null>(null);
   const carIds = useRef(new Set<string>());
+  // Staggered reveal: events from one tick arrive together; show them ~1s apart and hold back
+  // each car's not-yet-revealed points so cars move one event at a time.
+  const queue = useRef<RaceEvent[]>([]);
+  const [pending, setPending] = useState<Record<string, number>>({});
+  const raceRef = useRef(initialRace);
+  raceRef.current = race;
   const raceId = initialRace.id;
   const slug = initialRace.slug;
 
@@ -56,8 +62,10 @@ export function useRace(initialRace: Race, { eventLimit = 30, tick = true } = {}
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "race_events" }, (p) => {
         const row = p.new as RaceEvent;
         if (!carIds.current.has(row.car_id)) return;
-        setEvents((prev) => [row, ...prev.filter((x) => x.id !== row.id)].slice(0, eventLimit));
-        setLatest(row);
+        if (queue.current.some((x) => x.id === row.id)) return;
+        queue.current.push(row);
+        queue.current.sort((a, b) => a.id - b.id);
+        setPending((p) => ({ ...p, [row.car_id]: (p[row.car_id] ?? 0) + row.points }));
       })
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "fan_boosts", filter: `race_id=eq.${raceId}` }, (p) => {
         setBoost(p.new as FanBoost);
@@ -70,26 +78,45 @@ export function useRace(initialRace: Race, { eventLimit = 30, tick = true } = {}
         .then((r) => r.json())
         .then((j) => j.race && alive && setRace(j.race))
         .catch(() => {});
-    let t: ReturnType<typeof setInterval> | undefined;
-    if (tick) {
+    // Tick every 10s while the race is live, 30s otherwise.
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const loop = () => {
       beat();
-      t = setInterval(beat, 30_000);
-    }
+      t = setTimeout(loop, raceStatus(raceRef.current) === "live" ? 10_000 : 30_000);
+    };
+    if (tick) loop();
+
+    const reveal = setInterval(() => {
+      const row = queue.current.shift();
+      if (!row) return;
+      setEvents((prev) => [row, ...prev.filter((x) => x.id !== row.id)].slice(0, eventLimit));
+      setLatest(row);
+      setPending((p) => {
+        const left = (p[row.car_id] ?? 0) - row.points;
+        const next = { ...p };
+        if (left === 0 || !queue.current.some((x) => x.car_id === row.car_id)) delete next[row.car_id];
+        else next[row.car_id] = left;
+        return next;
+      });
+    }, 1000);
 
     return () => {
       alive = false;
-      if (t) clearInterval(t);
+      if (t) clearTimeout(t);
+      clearInterval(reveal);
       supabase.removeChannel(ch);
     };
   }, [raceId, slug, eventLimit, tick]);
 
   const sorted = useMemo(
     () =>
-      [...cars].sort(
+      cars
+        .map((c) => (pending[c.id] ? { ...c, points: c.points - pending[c.id] } : c))
+        .sort(
         (a, b) =>
           totalPoints(b) - totalPoints(a) || b.points - a.points || b.commits - a.commits || a.created_at.localeCompare(b.created_at),
       ),
-    [cars],
+    [cars, pending],
   );
 
   return { race, cars: sorted, events, latest, loaded, boost };

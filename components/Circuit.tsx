@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { fanCap, fanPoints, totalPoints, type Car, type FanBoost, type Kind, type RaceEvent } from "@/lib/race-types";
 
 /* ------------------------------------------------------------------ *
@@ -13,7 +13,7 @@ const W = 640;
 const H = 360;
 import { TRACK_D } from "./trackPath";
 import { drawCarSprite, drawCrown, rainbow } from "./carSprite";
-import { buildScenery, drawAmbient, drawBlimp, burst, drawParticles, W as CW, H as CH, type Particle, type SceneOpts } from "./scenery";
+import { buildScenery, drawAmbient, drawBlimp, burst, drawParticles, type Particle, type SceneOpts } from "./scenery";
 export { TRACK_D };
 
 const SAMPLES = 1600;
@@ -101,7 +101,6 @@ export default function Circuit({
   onOvertake,
   className = "",
   scene: sceneOpts,
-  gantry,
 }: {
   cars: Car[];
   latest: RaceEvent | null;
@@ -111,17 +110,17 @@ export default function Circuit({
   className?: string;
   /** Race branding painted into the scenery (infield billboard + boards). */
   scene?: SceneOpts;
-  /** Banner text on a gantry standing over the start/finish line. */
-  gantry?: string;
 }) {
   const sceneKey = JSON.stringify(sceneOpts ?? null);
   const sceneRef = useRef({ key: sceneKey, opts: sceneOpts });
   sceneRef.current.opts = sceneOpts;
   sceneRef.current.key = sceneKey;
-  const [startPt, setStartPt] = useState<{ x: number; y: number } | null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sims = useRef(new Map<string, Sim>());
   const sparkQueue = useRef<string[]>([]);
+  const fxQueue = useRef<{ id: string; kind: Kind }[]>([]);
+  const tiltRef = useRef(tilt);
+  tiltRef.current = tilt;
   const overtakeRef = useRef(onOvertake);
   overtakeRef.current = onOvertake;
 
@@ -162,8 +161,9 @@ export default function Circuit({
     const s = sims.current.get(latest.car_id);
     if (!s) return;
     s.fx = { kind: latest.kind, pts: latest.points, t0: performance.now() };
-    if (latest.kind === "pit") s.hold = 1.6;
-    if (latest.kind === "spin") s.hold = 1.2;
+    if (latest.kind === "pit") s.hold = 2.2;
+    if (latest.kind === "spin") s.hold = 1.4;
+    fxQueue.current.push({ id: latest.car_id, kind: latest.kind });
   }, [latest]);
 
   // Fan boost sparks.
@@ -180,7 +180,6 @@ export default function Circuit({
     const pts = sampleTrack();
     let builtKey = sceneRef.current.key;
     let scene = buildScenery(pts, font, sceneRef.current.opts);
-    setStartPt({ x: scene.start.x, y: scene.start.y });
     document.fonts?.ready.then(() => (scene = buildScenery(pts, font, sceneRef.current.opts)));
     const particles: Particle[] = [];
     let excite = 0;
@@ -191,6 +190,7 @@ export default function Circuit({
     let order: string[] = [];
     let raf = 0;
     let overtakeKey = 0;
+    let shakeUntil = 0;
 
     const frame = (now: number) => {
       const dt = Math.min(0.05, (now - last) / 1000);
@@ -255,9 +255,33 @@ export default function Circuit({
           particles.push({ x: sp.x, y: sp.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 30, c: i % 2 ? "#00e5ff" : "#ffe600", life: 0.5 + Math.random() * 0.3 });
         }
       }
+      // Event bursts: DRS boost burst, spin = tyre smoke + screen shake, pit = smoke puffs.
+      for (const { id, kind } of fxQueue.current.splice(0)) {
+        const sp = sims.current.get(id);
+        if (sp?.x === undefined || sp.y === undefined) continue;
+        if (kind === "drs") {
+          for (let i = 0; i < 18; i++) {
+            const a = Math.random() * Math.PI * 2;
+            const v = 30 + Math.random() * 50;
+            particles.push({ x: sp.x, y: sp.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, c: i % 3 ? "#39ff14" : "#ffffff", life: 0.4 + Math.random() * 0.3 });
+          }
+          excite = Math.max(excite, 0.6);
+        }
+        if (kind === "spin") {
+          shakeUntil = now + 550;
+          excite = Math.max(excite, 0.8);
+        }
+      }
       if (builtKey !== sceneRef.current.key) {
         builtKey = sceneRef.current.key;
         scene = buildScenery(pts, font, sceneRef.current.opts);
+      }
+      const shaking = now < shakeUntil;
+      if (shaking) {
+        g.fillStyle = "#000";
+        g.fillRect(0, 0, W, H);
+        g.save();
+        g.translate(Math.round((Math.random() - 0.5) * 6), Math.round((Math.random() - 0.5) * 6));
       }
       g.drawImage(scene.bg, 0, 0);
       drawAmbient(g, now, scene.fans, excite, scene.start);
@@ -285,12 +309,30 @@ export default function Circuit({
           g.globalAlpha = 1;
         }
         if (fx?.kind === "drs") {
+          // speed lines streaming off the back of the car
+          const bx = -Math.cos(p.ang);
+          const by = -Math.sin(p.ang);
+          g.fillStyle = "rgba(255,255,255,0.85)";
+          for (let i = 0; i < 5; i++) {
+            const off = (i - 2) * 3;
+            const len = 10 + ((now / 30 + i * 7) % 14);
+            for (let j = 6; j < len + 6; j += 2)
+              g.fillRect(Math.round(x + bx * j + nx * off), Math.round(y + by * j + ny * off), 1, 1);
+          }
           s.trail.forEach((t, i) => {
             g.globalAlpha = (i / s.trail.length) * 0.6;
             g.fillStyle = i % 2 ? "#39ff14" : s.color;
             g.fillRect(t.x - 2, t.y - 2, 4, 4);
           });
           g.globalAlpha = 1;
+        }
+        // Pit: smoke puffs rising while stopped
+        if (fx?.kind === "pit" && s.hold > 0) {
+          for (let i = 0; i < 5; i++) {
+            const r = ((now - fx.t0) / 90 + i * 6) % 24;
+            g.fillStyle = `rgba(200,200,200,${0.55 - r / 50})`;
+            g.fillRect(Math.round(x - 8 + i * 4), Math.round(y - 4 - r), 4, 4);
+          }
         }
         // Spin smoke
         if (fx?.kind === "spin") {
@@ -338,18 +380,34 @@ export default function Circuit({
           g.fillText(txt, x - 14 + 1, y - 28 - k * 16 + 1);
           g.fillStyle = col;
           g.fillText(txt, x - 14, y - 28 - k * 16);
-          if (fx.kind === "pit") g.fillText("🔧", x + 10, y + 4);
+          if (fx.kind === "pit" && s.hold > 0) {
+            // PIT board held out over the car
+            g.fillStyle = "#000";
+            g.fillRect(x + 9, y - 9, 22, 12);
+            g.fillStyle = "#ff8c00";
+            g.fillRect(x + 10, y - 8, 20, 10);
+            g.fillStyle = "#000";
+            g.font = `6px ${font}`;
+            g.fillText("PIT", x + 11, y);
+            g.fillStyle = "#888";
+            g.fillRect(x + 19, y + 2, 2, 6);
+          }
           if (fx.kind === "track_limits") {
-            g.fillStyle = "#ffe600";
-            g.fillRect(x + 10, y - 8, 6, 4);
+            // waving yellow flag
             g.fillStyle = "#fff";
-            g.fillRect(x + 9, y - 8, 1, 10);
+            g.fillRect(x + 9, y - 12, 1, 14);
+            for (let c = 0; c < 8; c++) {
+              const wave = Math.round(Math.sin(now / 90 + c * 0.9) * 1.5);
+              g.fillStyle = c % 2 ? "#ffe600" : "#ffd000";
+              g.fillRect(x + 10 + c, y - 12 + wave, 1, 6);
+            }
           }
         }
       }
 
       drawParticles(g, particles, dt);
-      drawBlimp(g, now, font);
+      if (!tiltRef.current) drawBlimp(g, now, font); // projector: nothing ever floats over the lanes
+      if (shaking) g.restore();
       raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);
@@ -367,28 +425,6 @@ export default function Circuit({
         }
       >
         <canvas ref={canvasRef} width={W} height={H} className="block h-auto w-full [image-rendering:pixelated]" />
-        {gantry && startPt && (
-          // Start/finish gantry: stands upright (counter-rotated) over the line so the text faces the room.
-          <div
-            className="pointer-events-none absolute"
-            style={{
-              left: `${(startPt.x / CW) * 100}%`,
-              top: `${((startPt.y + 14) / CH) * 100}%`,
-              transform: `translate(-50%, -100%)${tilt ? " rotateX(-30deg)" : ""}`,
-              transformOrigin: "50% 100%",
-            }}
-          >
-            <div className="flex flex-col items-center">
-              <div className="gantry pixel whitespace-nowrap border-4 border-black bg-[#e10600] px-[0.9cqw] py-[0.5cqw] text-[clamp(8px,1.1cqw,20px)] leading-none text-[#ffe600] shadow-[0_0.4cqw_0_#000]">
-                {gantry}
-              </div>
-              <div className="flex w-full justify-between px-[8%]">
-                <div className="h-[2.5cqw] w-[0.5cqw] min-w-[3px] bg-[repeating-linear-gradient(#fff_0_6px,#e10600_6px_12px)]" />
-                <div className="h-[2.5cqw] w-[0.5cqw] min-w-[3px] bg-[repeating-linear-gradient(#fff_0_6px,#e10600_6px_12px)]" />
-              </div>
-            </div>
-          </div>
-        )}
       </div>
     </div>
   );

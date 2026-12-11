@@ -235,3 +235,27 @@ body::after {
 @media (prefers-reduced-motion: reduce) {
   .boards-scroll, .boards-scroll-rev { animation: none; }
 }
+
+/* LEAD CHANGE flash: yellow/red strobe for 1.5s */
+@keyframes lead-flash {
+  0%, 100% { background: #ffe600; color: #000; transform: scale(1); }
+  25% { background: #e10600; color: #ffe600; transform: scale(1.08); }
+  50% { background: #ffe600; color: #000; transform: scale(1); }
+  75% { background: #e10600; color: #ffe600; transform: scale(1.08); }
+}
+.lead-flash { animation: lead-flash 0.5s steps(4) 3; background: #ffe600; color: #000; }
+
+/* Newest commentary slides in from the right */
+@keyframes ticker-in {
+  from { transform: translateX(80px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+.ticker-in { animation: ticker-in 0.45s steps(6) both; }
+
+/* Camera bulbs popping along the barriers */
+@keyframes bulb-pop {
+  0%, 100% { opacity: 0; }
+  10%, 30%, 55% { opacity: 1; box-shadow: 0 0 8px 3px #fff; }
+  20%, 45% { opacity: 0.15; }
+}
+.bulbs-flash > span { opacity: 0; animation: bulb-pop 1.4s steps(8) both; }

@@ -43,6 +43,9 @@ export default function Live({ race: initialRace, serverNow }: { race: Race; ser
   const voiceRef = useRef(voice);
   voiceRef.current = voice;
   const [banner, setBanner] = useState<{ text: string; key: number } | null>(null);
+  const [lead, setLead] = useState<{ text: string; key: number } | null>(null);
+  const [hype, setHype] = useState(0); // bumps flash the camera bulbs on the barriers
+  const leaderRef = useRef<string | null>(null);
   const lastSpoken = useRef(0);
   const { status, label, total, countdown } = useRaceClock(race, serverNow);
   const [origin, setOrigin] = useState("");
@@ -78,9 +81,28 @@ export default function Live({ race: initialRace, serverNow }: { race: Race; ser
 
   useEffect(() => {
     if (!banner) return;
-    const t = setTimeout(() => setBanner(null), 3500);
+    const t = setTimeout(() => setBanner(null), 2500);
     return () => clearTimeout(t);
   }, [banner]);
+
+  // LEAD CHANGE flash when P1 changes (after the first standings load).
+  const leaderId = cars[0]?.id ?? null;
+  useEffect(() => {
+    const prev = leaderRef.current;
+    leaderRef.current = leaderId;
+    if (!prev || !leaderId || prev === leaderId) return;
+    const name = cars[0]?.display_name?.toUpperCase();
+    setLead({ text: `${name} TAKES P1`, key: Date.now() });
+    setHype((h) => h + 1);
+    const t = setTimeout(() => setLead(null), 1500);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [leaderId]);
+
+  // Big moments light up the crowd's camera bulbs along the barriers.
+  useEffect(() => {
+    if (latest && (latest.kind === "drs" || latest.kind === "spin")) setHype((h) => h + 1);
+  }, [latest]);
 
   const byId = new Map(cars.map((c) => [c.id, c]));
   const byIdRef = useRef(byId);
@@ -92,6 +114,7 @@ export default function Live({ race: initialRace, serverNow }: { race: Race; ser
     const b = byIdRef.current.get(o.passed)?.display_name?.toUpperCase();
     if (!a || !b) return;
     setBanner({ text: `${a} PASSES ${b} FOR P${o.pos}`, key: o.key });
+    setHype((h) => h + 1);
     if (voiceRef.current && Date.now() - lastSpoken.current > 4000) {
       lastSpoken.current = Date.now();
       speak(`And ${a.toLowerCase()} goes past ${b.toLowerCase()} for P${o.pos}!`);
@@ -150,7 +173,27 @@ export default function Live({ race: initialRace, serverNow }: { race: Race; ser
       <div className="flex min-h-0 flex-1">
         {/* Track */}
         <section className="relative flex min-w-0 flex-1 flex-col overflow-hidden bg-[#071a0e]">
-          <SponsorBoards race={race} />
+          <SponsorBoards race={race} hype={hype} />
+          {/* Title row: race banner, replaced briefly by LEAD CHANGE / OVERTAKE flashes. Never over the lanes. */}
+          <div className="flex h-[44px] shrink-0 items-center justify-center gap-3 border-b-2 border-black bg-black px-3">
+            {lead ? (
+              <div key={lead.key} className="lead-flash pixel whitespace-nowrap border-2 border-black px-4 py-1.5 text-[20px] leading-none">
+                LEAD CHANGE! <span className="text-white">{lead.text}</span>
+              </div>
+            ) : banner ? (
+              <div key={banner.key} className="count-pop pixel whitespace-nowrap text-[18px] leading-none text-[var(--color-neon)]">
+                OVERTAKE! <span className="text-white">{banner.text}</span>
+              </div>
+            ) : (
+              <>
+                <div className="chequer h-5 w-8" />
+                <div className="pixel whitespace-nowrap border-2 border-black bg-[#e10600] px-4 py-1.5 text-[18px] leading-none text-[#ffe600] shadow-[0_3px_0_#000]">
+                  {bannerText(race)}
+                </div>
+                <div className="chequer h-5 w-8" />
+              </>
+            )}
+          </div>
           {/* Track area: its own clipped box between the two board strips; the circuit is sized to fit both width and height. */}
           <div className="relative z-10 flex min-h-0 flex-1 items-center justify-center overflow-hidden p-3">
             <Circuit
@@ -160,7 +203,6 @@ export default function Live({ race: initialRace, serverNow }: { race: Race; ser
               tilt
               onOvertake={onOvertake}
               className="aspect-[16/9] h-full max-h-full max-w-full"
-              gantry={bannerText(race)}
               scene={{ hashtag: raceHashtag(race), boards: race.sponsors.map((s) => s.name) }}
             />
             {!cars.length && (
@@ -168,13 +210,8 @@ export default function Live({ race: initialRace, serverNow }: { race: Race; ser
                 <span className="blink">WAITING FOR CARS…</span>
               </div>
             )}
-            {banner && (
-              <div key={banner.key} className="count-pop pixel pointer-events-none absolute left-1/2 top-6 z-10 -translate-x-1/2 whitespace-nowrap border-4 border-white bg-[var(--color-hot)] px-5 py-3 text-xl text-white shadow-[6px_6px_0_#000]">
-                <span className="text-[var(--color-neon)]">OVERTAKE!</span> {banner.text}
-              </div>
-            )}
           </div>
-          <SponsorBoards race={race} reverse />
+          <SponsorBoards race={race} reverse hype={hype} />
         </section>
 
         {/* Timing tower + QR */}
@@ -209,11 +246,11 @@ export default function Live({ race: initialRace, serverNow }: { race: Race; ser
           <div className="pixel flex shrink-0 items-center bg-[var(--color-neon)] px-4 text-sm text-black">LIVE</div>
           <div className="min-w-0 flex-1 px-5 py-3">
             {newest ? (
-              <div key={newest.id} className="slide-in flex items-baseline gap-4">
-                <span className="pixel shrink-0 text-sm" style={{ color: KIND_COLOR[newest.kind] }}>
+              <div key={newest.id} className="ticker-in flex items-baseline gap-4">
+                <span className="pixel shrink-0 text-base" style={{ color: KIND_COLOR[newest.kind] }}>
                   {KIND_LABEL[newest.kind]}
                 </span>
-                <span className="text-4xl leading-tight">
+                <span className="line-clamp-2 text-[2.6rem] leading-[1.05]">
                   <span style={{ color: byId.get(newest.car_id)?.color }}>{byId.get(newest.car_id)?.display_name?.toUpperCase()}</span>{" "}
                   {newest.commentary}
                 </span>
@@ -221,7 +258,7 @@ export default function Live({ race: initialRace, serverNow }: { race: Race; ser
             ) : (
               <div className="text-4xl text-white/50">Lights out soon. Push a commit to get the commentary going!</div>
             )}
-            <div className="mt-1 truncate text-2xl text-white/45">
+            <div className="mt-1 truncate text-xl text-white/45">
               {older.slice(0, 3).map((e) => (
                 <span key={e.id} className="mr-8">
                   <span style={{ color: KIND_COLOR[e.kind] }}>■</span> {e.commentary}

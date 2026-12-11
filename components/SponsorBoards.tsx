@@ -13,7 +13,7 @@ const BOARD_COLORS = [
 ];
 
 /** F1-style trackside advertising barrier that gently scrolls. */
-export default function SponsorBoards({ race, reverse = false }: { race: Pick<Race, "sponsors">; reverse?: boolean }) {
+export default function SponsorBoards({ race, reverse = false, hype = 0 }: { race: Pick<Race, "sponsors">; reverse?: boolean; hype?: number }) {
   const list = race.sponsors.length ? race.sponsors : [{ name: "PIT WALL", logo_url: null }, { name: "#PITWALL", logo_url: null }];
   // Repeat enough boards to overfill a wide projector, then duplicate the run for a seamless loop.
   const run = Array.from({ length: Math.max(8, list.length * 2) }, (_, i) => ({ ...list[i % list.length], i }));
@@ -44,6 +44,14 @@ export default function SponsorBoards({ race, reverse = false }: { race: Pick<Ra
           </div>
         ))}
       </div>
+      {/* Crowd camera bulbs along the barrier: flash on big moments (restarts on each hype bump). */}
+      {hype > 0 && (
+        <div key={hype} className="bulbs-flash pointer-events-none absolute inset-0 flex items-center justify-around">
+          {Array.from({ length: 28 }, (_, i) => (
+            <span key={i} className="block h-[6px] w-[6px] bg-white" style={{ animationDelay: `${(i % 5) * 70}ms`, marginTop: i % 2 ? -22 : 22 }} />
+          ))}
+        </div>
+      )}
     </div>
   );
 }
