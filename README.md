@@ -1,36 +1,103 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# 🏎️ PIT WALL — your code is racing
 
-## Getting Started
+**Turn any hackathon into a live F1 race.** Everyone pastes their GitHub repo, each repo becomes a car, and every commit they push moves it around the track. An AI commentator calls the race live on the projector.
 
-First, run the development server:
+**▶ Live: [pitwall-race.vercel.app](https://pitwall-race.vercel.app)**
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+![Pit Wall live race](docs/live.gif)
+
+Built solo in 90 minutes at **Supabase Builder Day London** (10 Dec 2026), then turned into a product anyone can use.
+
+---
+
+## How it works
+
+1. **Start a race.** Give it a name, a start time and a length (10–240 min). You get three links: one to join, one for the projector, and a private organiser link.
+2. **Join the grid.** Builders paste their public GitHub repo. No accounts, no install.
+3. **Push code to overtake.** Every commit made during the race window is scored and moves the car.
+4. **Watch it live.** The projector view shows the track, an F1-style timing tower, AI commentary and a QR code to join.
+5. **Chequered flag.** When time is up, the race freezes into a results page with a podium, the best moments, stats and a shareable image card.
+
+## Scoring
+
+Commits are classified by **fixed rules in code**, so the race is fair and explainable. The AI only writes the commentary.
+
+| Commit | On track | Points |
+|---|---|---|
+| Feature (`feat`, `add`, `implement`, or mostly new code) | ⚡ DRS boost | +10 |
+| Refactor / rename / config only | 🛞 Tyre change | +5 |
+| Anything else | 🏁 Lap | +4 |
+| Bug fix (`fix`, `bug`, `hotfix`) | 🔧 Pit stop | +3 |
+| `wip` / `temp` / `hack` / `todo` | 🟨 Track limits | +2 |
+| Revert | 💥 Spin | −5 |
+
+**Fan boost:** anyone can tap to cheer a car (+0.2 per tap, max 1 tap/sec per device). Fan points are capped at 10% of a car's code points, so code always decides the race.
+
+## Features
+
+- 🏁 **Multi-race:** anyone can host a race for a hackathon, hack night or team sprint
+- 📺 **Projector view:** track, timing tower, live commentary ticker, race clock and join QR
+- 🎙️ **AI race commentary:** one batched LLM call per tick, with a template fallback so the race never stalls
+- 🏆 **Results pages:** podium, top moments, race stats, Open Graph share cards
+- 🪧 **Trackside branding:** custom title banner and sponsor boards per race
+- 🛡️ **Organiser controls:** end a race early or remove a car, using a private admin link
+
+## Tech stack
+
+- **Next.js** (App Router, TypeScript, Tailwind), deployed on **Vercel**
+- **Supabase:** Postgres, Realtime (live timing tower and commentary), Row Level Security, Storage (sponsor logos)
+- **GitHub REST API:** reads public commits inside each race window
+- **Gemini API:** race commentary
+
+### Architecture
+
+```
+Browser (join / live / results)
+   │  every 10–30s while a race is live
+   ▼
+/api/tick ──► GitHub API: new commits per car (race window only)
+   │      ──► rule-based classifier → points
+   │      ──► Gemini: one batched call → commentary (fallback templates)
+   ▼
+Supabase Postgres (races, cars, race_events, fan_boosts)
+   │  Realtime
+   ▼
+Every open screen updates instantly
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+- Ticks are **idempotent** (`unique(car_id, sha)`), so overlapping ticks never double-count.
+- All writes go through the server with the service role. Clients only read, through RLS.
+- Organiser keys and rate-limit IPs are stored **hashed**.
+- Limits: 50 cars per race, 5 races per IP per hour.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Run it locally
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+git clone https://github.com/cedricren123/pit-wall.git
+cd pit-wall
+npm install
+cp .env.example .env.local   # then fill in the values below
+npm run dev
+```
 
-## Learn More
+Environment variables:
 
-To learn more about Next.js, take a look at the following resources:
+| Variable | What it is |
+|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase anon / publishable key |
+| `SUPABASE_SERVICE_ROLE_KEY` | Supabase service role key (server only) |
+| `GITHUB_TOKEN` | Fine-grained token, public repos read-only |
+| `GEMINI_API_KEY` | Google AI Studio key |
+| `GEMINI_MODEL` | Optional, defaults to `gemini-flash-latest` |
+| `NEXT_PUBLIC_SITE_URL` | Public URL, used for share links and QR codes |
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Database migrations are in `supabase/migrations/`. Apply them with `supabase link` then `supabase db push`.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## The story
 
-## Deploy on Vercel
+Pit Wall started at Supabase Builder Day London: 90 minutes, solo, from scratch. It began as a football commentary app and became an F1 race mid-build. On the night, **6 builders raced 27 commits**. The day after, it became a multi-race product so any event can run its own race.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+---
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Built by [Cedric Renard](https://github.com/cedricren123)
