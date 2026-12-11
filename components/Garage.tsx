@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Car } from "@/lib/race-types";
 import { COLORS, DECOR, LIVERIES, MAX_DECOR, balance, type Item } from "@/lib/shop";
 import { drawCarSprite, drawCrown, type Look } from "./carSprite";
-import { getToken, setMine } from "./myCar";
+import { getToken, setToken as saveToken } from "./myCar";
 
 export function CarPreview({ look, scale = 6 }: { look: Look; scale?: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -36,11 +36,21 @@ export function CarPreview({ look, scale = 6 }: { look: Look; scale?: number }) 
   );
 }
 
-export default function Garage({ car, onClose, welcome = false }: { car: Car; onClose: () => void; welcome?: boolean }) {
+export default function Garage({
+  car,
+  raceSlug,
+  onClose,
+  welcome = false,
+}: {
+  car: Car;
+  raceSlug: string;
+  onClose: () => void;
+  welcome?: boolean;
+}) {
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [local, setLocal] = useState<Car>(car);
-  const [token, setToken] = useState<string | null>(() => getToken());
+  const [token, setToken] = useState<string | null>(() => getToken(car.id));
 
   // Browsers that joined before edit keys existed: fetch one by re-joining quietly.
   useEffect(() => {
@@ -48,17 +58,17 @@ export default function Garage({ car, onClose, welcome = false }: { car: Car; on
     fetch("/api/join", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ repo: car.repo_full_name }),
+      body: JSON.stringify({ repo: car.repo_full_name, race: raceSlug }),
     })
       .then((r) => r.json())
       .then((j) => {
         if (j.token) {
-          setMine(car.id, j.token);
+          saveToken(car.id, j.token);
           setToken(j.token);
         }
       })
       .catch(() => {});
-  }, [token, car.id, car.repo_full_name]);
+  }, [token, car.id, car.repo_full_name, raceSlug]);
 
   // Keep in sync with realtime updates (coins tick up as you push).
   useEffect(() => setLocal(car), [car]);

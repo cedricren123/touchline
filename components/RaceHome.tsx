@@ -1,7 +1,7 @@
 "use client";
 
 import { useRace } from "./useRace";
-import { useLap } from "./useLap";
+import { useRaceClock } from "./useLap";
 import { useBoost } from "./useBoost";
 import JoinPanel from "./JoinPanel";
 import TimingTower from "./TimingTower";
@@ -9,12 +9,21 @@ import Circuit from "./Circuit";
 import Rules from "./Rules";
 import HowItWorks from "./HowItWorks";
 import { useMyCar } from "./myCar";
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
+import { useRouter } from "next/navigation";
+import type { Race } from "@/lib/race-status";
 
-export default function Home({ start, serverNow }: { start: string; serverNow?: number }) {
-  const { cars, events, latest, boost: fanBoost } = useRace();
-  const { label } = useLap(start, serverNow);
-  const myId = useMyCar();
+export default function RaceHome({ race: initialRace, serverNow }: { race: Race; serverNow?: number }) {
+  const { race, cars, events, latest, boost: fanBoost } = useRace(initialRace);
+  const { status, label, total, countdown } = useRaceClock(race, serverNow);
+  const myId = useMyCar(race.id);
+  const router = useRouter();
+  const base = `/r/${race.slug}`;
+
+  // After the chequered flag, this page becomes the results page.
+  useEffect(() => {
+    if (status === "finished") router.replace(`${base}/results`);
+  }, [status, base, router]);
   const { boost, pops, cooling } = useBoost();
   const towerRef = useRef<HTMLDivElement>(null);
   const myPos = myId ? cars.findIndex((c) => c.id === myId) : -1;
@@ -31,7 +40,7 @@ export default function Home({ start, serverNow }: { start: string; serverNow?: 
       <div className="mx-auto flex w-full max-w-xl flex-1 flex-col px-4 pb-10 pt-8 sm:pt-14">
         <header className="relative text-center">
           <div className="-mt-4 mb-5 flex justify-end gap-2 sm:-mt-8">
-            <a href="/live" className="pixel flex items-center gap-1.5 border-4 border-white bg-[var(--color-cyan)] px-2 py-1.5 text-[9px] text-black hover:bg-white sm:text-[10px]">
+            <a href={`${base}/live`} className="pixel flex items-center gap-1.5 border-4 border-white bg-[var(--color-cyan)] px-2 py-1.5 text-[9px] text-black hover:bg-white sm:text-[10px]">
               <span className="blink inline-block h-2 w-2 bg-[var(--color-hot)]" />
               📺 BIG SCREEN
             </a>
@@ -46,20 +55,27 @@ export default function Home({ start, serverNow }: { start: string; serverNow?: 
             WALL
           </h1>
           <p className="pixel mt-5 text-xs text-[var(--color-hot)] sm:text-sm">YOUR CODE IS RACING</p>
-          <div className="pixel mx-auto mt-5 inline-block border-4 border-[var(--color-hot)] bg-black px-4 py-2 text-lg text-[var(--color-neon)] sm:text-2xl">
-            LAP {label}
-            {/^\d+$/.test(label) && <span className="text-white/50">/90</span>}
-          </div>
+          <p className="mt-3 text-3xl text-[var(--color-cyan)]">{race.name}</p>
+          {status === "scheduled" ? (
+            <div className="pixel mx-auto mt-4 inline-block border-4 border-[var(--color-hot)] bg-black px-4 py-2 text-sm text-[var(--color-neon)] sm:text-xl">
+              LIGHTS OUT IN <span className="text-white">{countdown || "--"}</span>
+            </div>
+          ) : (
+            <div className="pixel mx-auto mt-4 inline-block border-4 border-[var(--color-hot)] bg-black px-4 py-2 text-lg text-[var(--color-neon)] sm:text-2xl">
+              LAP {label}
+              {/^\d+$/.test(label) && <span className="text-white/50">/{total}</span>}
+            </div>
+          )}
           <div className="mx-auto mt-6 border-4 border-white bg-black shadow-[6px_6px_0_#000]">
             <Circuit cars={cars} latest={latest} boost={fanBoost} />
           </div>
           <p className="mx-auto mt-5 max-w-md text-2xl text-white/75">
-            Every commit you push tonight moves your car. Features open DRS. Fixes are pit stops. Reverts spin you out.
+            Every commit you push during the race moves your car. Features open DRS. Fixes are pit stops. Reverts spin you out.
           </p>
         </header>
 
         <div className="mt-8">
-          <JoinPanel cars={cars} events={events} onBoost={boost} pops={pops} cooling={cooling} />
+          <JoinPanel race={race} cars={cars} events={events} onBoost={boost} pops={pops} cooling={cooling} />
         </div>
 
         <HowItWorks />
@@ -80,7 +96,7 @@ export default function Home({ start, serverNow }: { start: string; serverNow?: 
             </button>
           )}
           <a
-            href="/live"
+            href={`${base}/live`}
             className="pixel mt-5 flex items-center justify-center gap-3 border-4 border-white bg-[var(--color-cyan)] px-3 py-4 text-xs text-black shadow-[6px_6px_0_#000] transition hover:bg-white active:translate-x-1 active:translate-y-1 active:shadow-[2px_2px_0_#000] sm:text-base"
           >
             <span className="blink inline-block h-3 w-3 bg-[var(--color-hot)]" />
@@ -88,10 +104,10 @@ export default function Home({ start, serverNow }: { start: string; serverNow?: 
           </a>
         </section>
 
-        <Rules />
+        <Rules minutes={total} />
 
         <footer className="mt-10 text-center text-xl text-white/35">
-          #SupabaseBuilderDay · Supabase · Devin
+          <a href="/" className="underline">Start your own race</a> · Supabase · Devin
         </footer>
       </div>
       <div className="kerb" />

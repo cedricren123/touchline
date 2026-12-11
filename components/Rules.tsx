@@ -9,7 +9,7 @@ const SCORING = [
   { kind: "SPIN", pts: "−5", color: "var(--color-hot)", what: "revert" },
 ];
 
-export default function Rules() {
+export default function Rules({ minutes = 90 }: { minutes?: number }) {
   const cheapest = Math.min(...[...LIVERIES, ...DECOR].filter((i) => i.price > 0).map((i) => i.price));
   return (
     <section id="rules" className="mt-12 scroll-mt-6">
@@ -20,16 +20,16 @@ export default function Rules() {
 
       <ol className="space-y-3 text-2xl leading-tight">
         <Step n={1} title="JOIN THE GRID">
-          Paste your public GitHub repo above. Your repo becomes a car in tonight&apos;s one shared race.
+          Paste your public GitHub repo above. Your repo becomes a car in this race.
         </Step>
         <Step n={2} title="PUSH CODE">
-          Every commit you push after lights out moves your car. The race checks GitHub every 30 seconds.
+          Every commit made after lights out (and before the flag) moves your car. The race checks GitHub every 30 seconds.
         </Step>
         <Step n={3} title="OVERTAKE">
           More points means more pace. Pass cars on track, climb the timing tower and hear the commentators call your name.
         </Step>
         <Step n={4} title="CHEQUERED FLAG">
-          The race runs 90 laps (one per minute). Most points at LAP 90 wins.
+          The race runs {minutes} laps (one per minute). Most points at the chequered flag wins.
         </Step>
       </ol>
 

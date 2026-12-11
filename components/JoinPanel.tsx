@@ -6,23 +6,26 @@ import { fanCap, fanPoints, totalPoints, type Car, type RaceEvent } from "@/lib/
 import { balance } from "@/lib/shop";
 import Garage, { CarPreview } from "./Garage";
 import { setMine, useMyCar } from "./myCar";
+import type { Race } from "@/lib/race-status";
 
 const WARMUP = ["WARMING TYRES…", "FUELLING UP…", "CHECKING THE TELEMETRY…", "LINING UP ON THE GRID…"];
 
 export default function JoinPanel({
+  race,
   cars,
   events,
   onBoost,
   pops = {},
   cooling = false,
 }: {
+  race: Race;
   cars: Car[];
   events: RaceEvent[];
   onBoost?: (carId: string) => void;
   pops?: Record<string, number>;
   cooling?: boolean;
 }) {
-  const carId = useMyCar();
+  const carId = useMyCar(race.id);
   const [repo, setRepo] = useState("");
   const [loading, setLoading] = useState(false);
   const [warm, setWarm] = useState(0);
@@ -75,7 +78,7 @@ export default function JoinPanel({
       const res = await fetch("/api/join", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ repo }),
+        body: JSON.stringify({ repo, race: race.slug }),
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "Engine failure. Try again!");
@@ -84,7 +87,7 @@ export default function JoinPanel({
         await new Promise((r) => setTimeout(r, 750));
       }
       setCount(null);
-      setMine(json.car.id, json.token);
+      setMine(race.id, json.car.id, json.token);
       setWelcome(true);
     } catch (err: any) {
       setError(err.message);
@@ -114,6 +117,7 @@ export default function JoinPanel({
       {garage && me && (
         <Garage
           car={me}
+          raceSlug={race.slug}
           welcome={welcome}
           onClose={() => {
             setGarage(false);
@@ -177,7 +181,7 @@ export default function JoinPanel({
             <span className="blink">►</span> PUSH CODE TO OVERTAKE
           </p>
           <button
-            onClick={() => setMine(null)}
+            onClick={() => setMine(race.id, null)}
             className="mt-3 w-full text-lg text-white/40 underline hover:text-white"
           >
             not your car? switch repo

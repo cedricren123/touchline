@@ -2,6 +2,7 @@ export type Kind = "drs" | "tyres" | "pit" | "spin" | "track_limits" | "lap";
 
 export interface Car {
   id: string;
+  race_id: string;
   repo_full_name: string;
   display_name: string;
   avatar_url: string | null;

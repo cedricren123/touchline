@@ -11,7 +11,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: "PIT WALL — your code is racing",
   description:
-    "A live hackathon race where your code is the car. Paste your public GitHub repo: every commit you push moves your car around the track (features open DRS, fixes are pit stops, reverts spin you out), with live AI F1 commentary and fan boosts from friends.",
+    "Turn your hackathon into a live race. Everyone pastes their public GitHub repo, every commit moves their car around the track (features open DRS, fixes are pit stops, reverts spin you out), and an AI commentator calls it on the big screen.",
   openGraph: {
     title: "PIT WALL — your code is racing",
     description: "Every commit moves your car. Join the grid and push code to overtake.",
