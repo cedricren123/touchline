@@ -19,7 +19,7 @@ https://github.com/user-attachments/assets/ca95e2d6-fec9-4c3a-ab70-bd5bc89151a4
 
 1. **Start a race.** Give it a name, a start time and a length (10–240 min). You get three links: one to join, one for the projector, and a private organiser link.
 2. **Join the grid.** Builders paste their public GitHub repo. No accounts, no install.
-3. **Push code to overtake.** Every commit made during the race window is scored and moves the car.
+3. **Push code to overtake.** Every commit on the repo's default branch with a commit time inside the race window is scored and moves the car.
 4. **Watch it live.** The projector view shows the track, an F1-style timing tower, AI commentary and a QR code to join.
 5. **Chequered flag.** When time is up, the race freezes into a results page with a podium, the best moments, stats and a shareable image card.
 
@@ -29,23 +29,25 @@ Commits are classified by **fixed rules in code**, so the race is fair and expla
 
 | Commit | On track | Points |
 |---|---|---|
-| Feature (`feat`, `add`, `implement`, or mostly new code) | ⚡ DRS boost | +10 |
-| Refactor / rename / config only | 🛞 Tyre change | +5 |
+| Feature (`feat`, `add`, `implement`, `create`, or mostly new code) | ⚡ DRS boost | +10 |
+| Refactor / rename / style / cleanup, or only config files changed | 🛞 Tyre change | +5 |
 | Anything else | 🏁 Lap | +4 |
 | Bug fix (`fix`, `bug`, `hotfix`) | 🔧 Pit stop | +3 |
 | `wip` / `temp` / `hack` / `todo` | 🟨 Track limits | +2 |
 | Revert | 💥 Spin | −5 |
 
-**Fan boost:** anyone can tap to cheer a car (+0.2 per tap, max 1 tap/sec per device). Fan points are capped at 10% of a car's code points, so code always decides the race.
+When a message matches more than one rule, the first match wins in this order: revert, fix, wip, feature, refactor.
+
+**Fan boost:** while a race is live, anyone can tap to cheer a car (+0.2 per tap, max 1 tap/sec per device). Fan points are capped at 10% of a car's code points (a car with 0 code points gets none), so code always decides the race.
 
 ## Features
 
 - 🏁 **Multi-race:** anyone can host a race for a hackathon, hack night or team sprint
 - 📺 **Projector view:** track, timing tower, live commentary ticker, race clock and join QR
-- 🎙️ **AI race commentary:** one batched LLM call per tick, with a template fallback so the race never stalls
+- 🎙️ **AI race commentary:** one batched Gemini call per race per tick, retried once, with a template fallback so the race never stalls
 - 🏆 **Results pages:** podium, top moments, race stats, Open Graph share cards
 - 🪧 **Trackside branding:** custom title banner and sponsor boards per race
-- 🛡️ **Organiser controls:** end a race early or remove a car, using a private admin link
+- 🛡️ **Organiser controls:** end a race early, remove a car, or edit the banner and sponsors, using a private admin link
 
 ## Tech stack
 
@@ -58,22 +60,23 @@ Commits are classified by **fixed rules in code**, so the race is fair and expla
 
 ```
 Browser (join / live / results)
-   │  every 10–30s while a race is live
+   │  every 10s while a race is live (30s otherwise)
    ▼
 /api/tick ──► GitHub API: new commits per car (race window only)
    │      ──► rule-based classifier → points
-   │      ──► Gemini: one batched call → commentary (fallback templates)
+   │      ──► Gemini: one batched call per race → commentary (retry once, then fallback templates)
    ▼
 Supabase Postgres (races, cars, race_events, fan_boosts)
    │  Realtime
    ▼
-Every open screen updates instantly
+Every open screen updates live (new events revealed ~1s apart)
 ```
 
 - Ticks are **idempotent** (`unique(car_id, sha)`), so overlapping ticks never double-count.
 - All writes go through the server with the service role. Clients only read, through RLS.
 - Organiser keys and rate-limit IPs are stored **hashed**.
-- Limits: 50 cars per race, 5 races per IP per hour.
+- Each car is polled at most every 8–60s (scaled by grid size) to stay inside GitHub's rate limit.
+- Limits: 50 cars per race, races of 10–240 minutes, 5 races per IP per hour, sponsor logos PNG/JPG/WebP up to 300 KB (SVG rejected).
 
 ## Run it locally
 
@@ -95,9 +98,9 @@ Environment variables:
 | `GITHUB_TOKEN` | Fine-grained token, public repos read-only |
 | `GEMINI_API_KEY` | Google AI Studio key |
 | `GEMINI_MODEL` | Optional, defaults to `gemini-flash-latest` |
-| `NEXT_PUBLIC_SITE_URL` | Public URL, used for share links and QR codes |
+| `NEXT_PUBLIC_SITE_URL` | Optional public URL for share links, QR codes and OG cards; falls back to the request host |
 
-Database migrations are in `supabase/migrations/`. Apply them with `supabase link` then `supabase db push`.
+Database migrations are in `supabase/migrations/`. Apply them with `supabase link --project-ref <your-ref>` then `supabase db push`. They create the full schema (tables, RLS, Realtime, the `sponsor-logos` bucket) and seed the original London race.
 
 ## The story
 
