@@ -1,8 +1,14 @@
 import { connection } from "next/server";
-import Home from "@/components/Home";
-import { raceStart } from "@/lib/race";
+import Landing from "@/components/Landing";
+import { supabaseAdmin } from "@/lib/supabase";
+import type { Car } from "@/lib/race-types";
 
 export default async function Page() {
-  await connection(); // read MATCH_START at request time
-  return <Home start={raceStart().toISOString()} serverNow={Date.now()} />;
+  await connection();
+  // Showcase: the London cars lapping the hero circuit.
+  const { data: race } = await supabaseAdmin().from("races").select("id").eq("slug", "london").maybeSingle();
+  const { data } = race
+    ? await supabaseAdmin().from("cars").select("*").eq("race_id", race.id).order("points", { ascending: false }).limit(12)
+    : { data: [] };
+  return <Landing showcase={(data ?? []) as Car[]} />;
 }

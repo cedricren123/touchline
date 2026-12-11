@@ -12,7 +12,7 @@ export default function HowItWorks() {
     <section className="mt-8 border-4 border-white bg-black p-4">
       <h2 className="pixel text-xs text-[var(--color-neon)] sm:text-sm">HOW IT WORKS</h2>
       <ol className="mt-3 space-y-2 text-2xl leading-tight text-white/85">
-        <li><span className="pixel mr-2 text-xs text-[var(--color-hot)]">1</span>Paste your public GitHub repo. It becomes a car in tonight&apos;s live race.</li>
+        <li><span className="pixel mr-2 text-xs text-[var(--color-hot)]">1</span>Paste your public GitHub repo. It becomes a car in a live race.</li>
         <li><span className="pixel mr-2 text-xs text-[var(--color-hot)]">2</span>Every commit you push moves your car: features = DRS +10, fixes = pit stop +3, reverts = spin −5.</li>
         <li><span className="pixel mr-2 text-xs text-[var(--color-hot)]">3</span>AI commentary calls the race live, and friends can ⚡ FAN BOOST you.</li>
       </ol>

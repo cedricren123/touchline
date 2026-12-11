@@ -1,7 +1,9 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  async redirects() {
+    return [{ source: "/live", destination: "/r/london/live", permanent: false }];
+  },
   turbopack: {
     rules: {
       "*.css": {

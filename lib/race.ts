@@ -5,14 +5,6 @@ export type { Car, Kind, RaceEvent } from "./race-types";
 
 export const PALETTE = ["#ff2a2a", "#ffe600", "#00e5ff", "#39ff14", "#ff00d4", "#ff8c00", "#7c4dff", "#00ffa3", "#ff5c8a", "#4dd2ff", "#c6ff00", "#ffffff"];
 
-export function raceStart(): Date {
-  const env = process.env.MATCH_START;
-  if (env && !isNaN(Date.parse(env))) return new Date(env);
-  const d = new Date();
-  d.setUTCHours(0, 0, 0, 0); // fallback: start of today
-  return d;
-}
-
 export function parseRepo(input: string): string | null {
   const s = String(input ?? "").trim().replace(/\.git$/, "").replace(/\/+$/, "");
   const m = s.match(/github\.com[/:]([\w.-]+)\/([\w.-]+)/i) ?? s.match(/^([\w.-]+)\/([\w.-]+)$/);
@@ -57,6 +49,7 @@ const FALLBACK: Record<Kind, (n: string, m: string) => string> = {
 
 interface Pending {
   car_id: string;
+  commit_at: string;
   sha: string;
   kind: Kind;
   points: number;
@@ -80,8 +73,14 @@ Return ONLY JSON: {"lines": [string, ...]} with exactly ${items.length} lines in
 Events:
 ${list}`;
   const primary = process.env.GEMINI_MODEL || "gemini-flash-latest";
-  const models = [...new Set([primary, "gemini-flash-lite-latest"])];
-  for (const [i, model] of models.entries()) {
+  // Attempt 1: primary model. If it errors or returns empty, wait 2s and retry once
+  // (on flash-lite, which is far less likely to be overloaded). Then the caller falls back.
+  const attempts = [
+    { model: primary, timeout: 14_000 },
+    { model: "gemini-flash-lite-latest", timeout: 20_000 },
+  ];
+  for (const [i, { model, timeout }] of attempts.entries()) {
+    if (i > 0) await new Promise((r) => setTimeout(r, 2000));
     try {
       const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
         method: "POST",
@@ -90,7 +89,7 @@ ${list}`;
           contents: [{ role: "user", parts: [{ text: prompt }] }],
           generationConfig: { responseMimeType: "application/json", temperature: 0.9 },
         }),
-        signal: AbortSignal.timeout(i === models.length - 1 ? 20_000 : 12_000),
+        signal: AbortSignal.timeout(timeout),
       });
       if (!res.ok) {
         console.error("Gemini", model, res.status);
@@ -99,8 +98,10 @@ ${list}`;
       const json = await res.json();
       const text: string = json.candidates?.[0]?.content?.parts?.map((p: any) => p.text ?? "").join("") ?? "";
       const parsed = JSON.parse(text.replace(/^```(json)?|```$/g, "").trim());
-      const lines = Array.isArray(parsed) ? parsed : parsed.lines;
-      if (Array.isArray(lines)) return lines.map((l) => String(l ?? ""));
+      const lines = (Array.isArray(parsed) ? parsed : parsed.lines) as unknown[];
+      const clean = Array.isArray(lines) ? lines.map((l) => String(l ?? "").trim()) : [];
+      if (clean.length && clean.some(Boolean)) return clean;
+      console.error("Gemini", model, "empty response");
     } catch (e) {
       console.error("Gemini", model, String(e));
     }
@@ -109,35 +110,76 @@ ${list}`;
 }
 
 const THROTTLE_MS = 20_000;
+const FINAL_TICK_MS = 5 * 60_000;
 
-/** Run a tick for the given cars (or all). Idempotent; safe to overlap. */
-export async function tick(carIds?: string[], force = false) {
+export interface RaceWindow {
+  id: string;
+  slug: string;
+  start_at: string;
+  end_at: string;
+}
+
+/** Tick every race that is live (or ended < 5 min ago, for the final tick). Optionally only one slug. */
+export async function tickLive(slug?: string) {
   const db = supabaseAdmin();
-  let q = db.from("cars").select("*");
+  const now = new Date();
+  let q = db
+    .from("races")
+    .select("id, slug, start_at, end_at")
+    .lte("start_at", now.toISOString())
+    .gte("end_at", new Date(now.getTime() - FINAL_TICK_MS).toISOString());
+  if (slug) q = q.eq("slug", slug);
+  const { data: races, error } = await q;
+  if (error) throw error;
+  let checked = 0;
+  let inserted = 0;
+  for (const r of races ?? []) {
+    const res = await tickRace(r as RaceWindow);
+    checked += res.checked;
+    inserted += res.inserted;
+  }
+  return { races: races?.length ?? 0, checked, inserted };
+}
+
+/** Tick one race (optionally just some cars). Idempotent; safe to overlap. */
+export async function tickRace(race: RaceWindow, carIds?: string[], force = false) {
+  const db = supabaseAdmin();
+  const nowMs = Date.now();
+  const startMs = Date.parse(race.start_at);
+  const endMs = Date.parse(race.end_at);
+  if (nowMs < startMs || nowMs > endMs + FINAL_TICK_MS) return { checked: 0, inserted: 0 }; // not live: frozen
+
+  let q = db.from("cars").select("*").eq("race_id", race.id);
   if (carIds) q = q.in("id", carIds);
   const { data: cars, error } = await q;
   if (error) throw error;
 
-  const now = Date.now();
   const due = (cars as Car[]).filter(
-    (c) => force || !c.last_checked || now - new Date(c.last_checked).getTime() > THROTTLE_MS,
+    (c) => force || !c.last_checked || nowMs - new Date(c.last_checked).getTime() > THROTTLE_MS,
   );
   if (!due.length) return { checked: 0, inserted: 0 };
 
   // Claim the cars first so overlapping ticks mostly skip them.
   await db.from("cars").update({ last_checked: new Date().toISOString() }).in("id", due.map((c) => c.id));
 
-  const since = raceStart().toISOString();
+  const since = race.start_at;
+  const until = new Date(Math.min(endMs, nowMs)).toISOString();
   const pending: Pending[] = [];
 
   await Promise.all(
     due.map(async (car) => {
       try {
-        const list: any[] = await gh(`/repos/${car.repo_full_name}/commits?since=${since}&per_page=100`);
-        if (!list.length) return;
+        const list: any[] = await gh(
+          `/repos/${car.repo_full_name}/commits?since=${encodeURIComponent(since)}&until=${encodeURIComponent(until)}&per_page=100`,
+        );
+        const inWindow = list.filter((c) => {
+          const t = Date.parse(c.commit.committer?.date ?? c.commit.author?.date);
+          return t >= startMs && t <= endMs;
+        });
+        if (!inWindow.length) return;
         const { data: seen } = await db.from("race_events").select("sha").eq("car_id", car.id);
         const seenSet = new Set((seen ?? []).map((r) => r.sha));
-        const fresh = list.filter((c) => !seenSet.has(c.sha)).slice(0, 30);
+        const fresh = inWindow.filter((c) => !seenSet.has(c.sha)).slice(0, 30);
         const details = await Promise.all(fresh.map((c) => gh(`/repos/${car.repo_full_name}/commits/${c.sha}`).catch(() => null)));
         fresh.forEach((c, i) => {
           const d = details[i];
@@ -148,6 +190,7 @@ export async function tick(carIds?: string[], force = false) {
           const kind = classify(message, additions, deletions, files);
           pending.push({
             car_id: car.id,
+            commit_at: new Date(c.commit.committer?.date ?? c.commit.author?.date).toISOString(),
             sha: c.sha,
             kind,
             points: POINTS[kind],
@@ -166,15 +209,15 @@ export async function tick(carIds?: string[], force = false) {
 
   let inserted = 0;
   if (pending.length) {
-    // Oldest first so the ticker reads chronologically.
-    pending.reverse();
-    const lines = (await commentate(pending)) ?? [];
+    pending.sort((a, b) => a.commit_at.localeCompare(b.commit_at)); // chronological ticker
+    const lines = (await commentate(pending)) ?? []; // one batched Gemini call per race
     const rows = pending.map((p, i) => ({
       car_id: p.car_id,
       sha: p.sha,
       kind: p.kind,
       points: p.points,
       message: p.message,
+      commit_at: p.commit_at,
       commentary: lines[i]?.trim() || FALLBACK[p.kind](p.name, p.message),
     }));
     const { data: ins, error: insErr } = await db

@@ -3,7 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { useRace } from "./useRace";
-import { useLap } from "./useLap";
+import { useRaceClock } from "./useLap";
+import { bannerText, raceHashtag, type Race } from "@/lib/race-status";
+import SponsorBoards from "./SponsorBoards";
+import { clientSiteUrl } from "@/lib/site-client";
 import Garage from "./Garage";
 import { useMyCar } from "./myCar";
 import TimingTower from "./TimingTower";
@@ -30,9 +33,10 @@ function speak(text: string) {
   window.speechSynthesis.speak(u);
 }
 
-export default function Live({ start, serverNow }: { start: string; serverNow?: number }) {
-  const { cars, events, latest, boost } = useRace({ eventLimit: 12 });
-  const myId = useMyCar();
+export default function Live({ race: initialRace, serverNow }: { race: Race; serverNow?: number }) {
+  const { race, cars, events, latest, boost } = useRace(initialRace, { eventLimit: 12 });
+  const myId = useMyCar(race.id);
+  const base = `/r/${race.slug}`;
   const [garage, setGarage] = useState(false);
   const myCar = cars.find((c) => c.id === myId);
   const [voice, setVoice] = useState(false);
@@ -40,9 +44,9 @@ export default function Live({ start, serverNow }: { start: string; serverNow?: 
   voiceRef.current = voice;
   const [banner, setBanner] = useState<{ text: string; key: number } | null>(null);
   const lastSpoken = useRef(0);
-  const { label } = useLap(start, serverNow);
+  const { status, label, total, countdown } = useRaceClock(race, serverNow);
   const [origin, setOrigin] = useState("");
-  useEffect(() => setOrigin(window.location.origin), []);
+  useEffect(() => setOrigin(clientSiteUrl()), []);
 
   useEffect(() => {
     if (latest?.commentary && voiceRef.current) speak(latest.commentary);
@@ -96,14 +100,14 @@ export default function Live({ start, serverNow }: { start: string; serverNow?: 
 
   return (
     <main className="flex h-screen flex-col overflow-hidden">
-      {garage && myCar && <Garage car={myCar} onClose={() => setGarage(false)} />}
+      {garage && myCar && <Garage car={myCar} raceSlug={race.slug} onClose={() => setGarage(false)} />}
       <div className="kerb" />
       {/* Top bar */}
       <header className="flex items-center justify-between gap-6 border-b-4 border-white bg-black px-6 py-3">
         <div className="flex items-center gap-5">
           <div className="chequer h-10 w-16" />
           <h1 className="pixel glow-neon text-4xl">PIT WALL</h1>
-          <span className="pixel text-sm text-[var(--color-hot)]">YOUR CODE IS RACING</span>
+          <span className="max-w-[28rem] truncate text-3xl text-[var(--color-cyan)]">{race.name}</span>
         </div>
         <div className="flex items-center gap-6">
           {myCar ? (
@@ -111,7 +115,7 @@ export default function Live({ start, serverNow }: { start: string; serverNow?: 
               🔧 GARAGE
             </button>
           ) : (
-            <a href="/" className="pixel border-4 border-white/40 px-3 py-2 text-xs text-white/70 hover:border-white hover:text-white">
+            <a href={base} className="pixel border-4 border-white/40 px-3 py-2 text-xs text-white/70 hover:border-white hover:text-white">
               🔧 GARAGE
             </a>
           )}
@@ -126,27 +130,50 @@ export default function Live({ start, serverNow }: { start: string; serverNow?: 
           >
             🔊 {voice ? "ON" : "OFF"}
           </button>
-          <div className="pixel border-4 border-[var(--color-hot)] bg-black px-4 py-2 text-3xl text-[var(--color-neon)]">
-            LAP {label}
-            {/^\d+$/.test(label) && <span className="text-white/50">/90</span>}
-          </div>
+          {status === "scheduled" ? (
+            <div className="pixel border-4 border-[var(--color-hot)] bg-black px-4 py-2 text-2xl text-[var(--color-neon)]">
+              LIGHTS OUT <span className="text-white">{countdown || "--"}</span>
+            </div>
+          ) : status === "finished" ? (
+            <a href={`${base}/results`} className="pixel chequer border-4 border-white px-4 py-2 text-2xl text-black">
+              <span className="bg-white px-2">🏁 RESULTS ►</span>
+            </a>
+          ) : (
+            <div className="pixel border-4 border-[var(--color-hot)] bg-black px-4 py-2 text-3xl text-[var(--color-neon)]">
+              LAP {label}
+              <span className="text-white/50">/{total}</span>
+            </div>
+          )}
         </div>
       </header>
 
       <div className="flex min-h-0 flex-1">
         {/* Track */}
-        <section className="relative flex min-w-0 flex-1 items-center justify-center overflow-hidden bg-[#071a0e] p-4">
-          <Circuit cars={cars} latest={latest} boost={boost} tilt onOvertake={onOvertake} className="w-full max-w-[1400px]" />
-          {!cars.length && (
-            <div className="pixel absolute inset-0 grid place-items-center text-2xl text-white/70">
-              <span className="blink">WAITING FOR CARS…</span>
-            </div>
-          )}
-          {banner && (
-            <div key={banner.key} className="count-pop pixel pointer-events-none absolute left-1/2 top-6 -translate-x-1/2 whitespace-nowrap border-4 border-white bg-[var(--color-hot)] px-5 py-3 text-xl text-white shadow-[6px_6px_0_#000]">
-              <span className="text-[var(--color-neon)]">OVERTAKE!</span> {banner.text}
-            </div>
-          )}
+        <section className="relative flex min-w-0 flex-1 flex-col overflow-hidden bg-[#071a0e]">
+          <SponsorBoards race={race} />
+          <div className="relative flex min-h-0 flex-1 items-center justify-center p-4">
+            <Circuit
+              cars={cars}
+              latest={latest}
+              boost={boost}
+              tilt
+              onOvertake={onOvertake}
+              className="w-full max-w-[1400px]"
+              gantry={bannerText(race)}
+              scene={{ hashtag: raceHashtag(race), boards: race.sponsors.map((s) => s.name) }}
+            />
+            {!cars.length && (
+              <div className="pixel absolute inset-0 grid place-items-center text-2xl text-white/70">
+                <span className="blink">WAITING FOR CARS…</span>
+              </div>
+            )}
+            {banner && (
+              <div key={banner.key} className="count-pop pixel pointer-events-none absolute left-1/2 top-6 z-10 -translate-x-1/2 whitespace-nowrap border-4 border-white bg-[var(--color-hot)] px-5 py-3 text-xl text-white shadow-[6px_6px_0_#000]">
+                <span className="text-[var(--color-neon)]">OVERTAKE!</span> {banner.text}
+              </div>
+            )}
+          </div>
+          <SponsorBoards race={race} reverse />
         </section>
 
         {/* Timing tower + QR */}
@@ -165,11 +192,11 @@ export default function Live({ start, serverNow }: { start: string; serverNow?: 
           </div>
           <div className="flex items-center gap-4 border-t-4 border-white p-4">
             <div className="bg-white p-2">
-              {origin && <QRCodeSVG value={origin + "/"} size={150} level="M" />}
+              {origin && <QRCodeSVG value={origin + base} size={150} level="M" />}
             </div>
             <div>
               <div className="pixel text-sm leading-6 text-[var(--color-neon)]">SCAN TO JOIN THE GRID</div>
-              <div className="mt-2 text-2xl text-white/70">{origin.replace(/^https?:\/\//, "")}</div>
+              <div className="mt-2 text-2xl text-white/70">{(origin + base).replace(/^https?:\/\//, "")}</div>
             </div>
           </div>
         </aside>

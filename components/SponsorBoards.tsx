@@ -1,0 +1,49 @@
+"use client";
+
+import type { Race } from "@/lib/race-status";
+
+// Race palette (same family as the car colours).
+const BOARD_COLORS = [
+  { bg: "#e10600", fg: "#ffe600" },
+  { bg: "#00e5ff", fg: "#000000" },
+  { bg: "#ffe600", fg: "#000000" },
+  { bg: "#39ff14", fg: "#000000" },
+  { bg: "#ff00d4", fg: "#ffffff" },
+  { bg: "#7c4dff", fg: "#ffffff" },
+];
+
+/** F1-style trackside advertising barrier that gently scrolls. */
+export default function SponsorBoards({ race, reverse = false }: { race: Pick<Race, "sponsors">; reverse?: boolean }) {
+  const list = race.sponsors.length ? race.sponsors : [{ name: "PIT WALL", logo_url: null }, { name: "#PITWALL", logo_url: null }];
+  // Repeat enough boards to overfill a wide projector, then duplicate the run for a seamless loop.
+  const run = Array.from({ length: Math.max(8, list.length * 2) }, (_, i) => ({ ...list[i % list.length], i }));
+  return (
+    <div className="relative shrink-0 overflow-hidden border-y-4 border-black bg-black">
+      <div className={`flex w-max ${reverse ? "boards-scroll-rev" : "boards-scroll"}`}>
+        {[0, 1].map((copy) => (
+          <div key={copy} className="flex" aria-hidden={copy === 1}>
+            {run.map((s) => {
+              const c = BOARD_COLORS[(s.i + (reverse ? 3 : 0)) % BOARD_COLORS.length];
+              return (
+                <div
+                  key={s.i}
+                  className="flex h-16 w-72 shrink-0 items-center justify-center border-r-4 border-black px-4"
+                  style={{ background: s.logo_url ? "#ffffff" : c.bg }}
+                >
+                  {s.logo_url ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={s.logo_url} alt={s.name} className="max-h-12 max-w-full object-contain" />
+                  ) : (
+                    <span className="pixel truncate text-2xl leading-none" style={{ color: c.fg }}>
+                      {s.name.toUpperCase()}
+                    </span>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
