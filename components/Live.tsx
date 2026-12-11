@@ -4,7 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { useRace } from "./useRace";
 import { useRaceClock } from "./useLap";
-import type { Race } from "@/lib/race-status";
+import { bannerText, raceHashtag, type Race } from "@/lib/race-status";
+import SponsorBoards from "./SponsorBoards";
+import { clientSiteUrl } from "@/lib/site-client";
 import Garage from "./Garage";
 import { useMyCar } from "./myCar";
 import TimingTower from "./TimingTower";
@@ -44,7 +46,7 @@ export default function Live({ race: initialRace, serverNow }: { race: Race; ser
   const lastSpoken = useRef(0);
   const { status, label, total, countdown } = useRaceClock(race, serverNow);
   const [origin, setOrigin] = useState("");
-  useEffect(() => setOrigin(window.location.origin), []);
+  useEffect(() => setOrigin(clientSiteUrl()), []);
 
   useEffect(() => {
     if (latest?.commentary && voiceRef.current) speak(latest.commentary);
@@ -147,18 +149,31 @@ export default function Live({ race: initialRace, serverNow }: { race: Race; ser
 
       <div className="flex min-h-0 flex-1">
         {/* Track */}
-        <section className="relative flex min-w-0 flex-1 items-center justify-center overflow-hidden bg-[#071a0e] p-4">
-          <Circuit cars={cars} latest={latest} boost={boost} tilt onOvertake={onOvertake} className="w-full max-w-[1400px]" />
-          {!cars.length && (
-            <div className="pixel absolute inset-0 grid place-items-center text-2xl text-white/70">
-              <span className="blink">WAITING FOR CARS…</span>
-            </div>
-          )}
-          {banner && (
-            <div key={banner.key} className="count-pop pixel pointer-events-none absolute left-1/2 top-6 -translate-x-1/2 whitespace-nowrap border-4 border-white bg-[var(--color-hot)] px-5 py-3 text-xl text-white shadow-[6px_6px_0_#000]">
-              <span className="text-[var(--color-neon)]">OVERTAKE!</span> {banner.text}
-            </div>
-          )}
+        <section className="relative flex min-w-0 flex-1 flex-col overflow-hidden bg-[#071a0e]">
+          <SponsorBoards race={race} />
+          <div className="relative flex min-h-0 flex-1 items-center justify-center p-4">
+            <Circuit
+              cars={cars}
+              latest={latest}
+              boost={boost}
+              tilt
+              onOvertake={onOvertake}
+              className="w-full max-w-[1400px]"
+              gantry={bannerText(race)}
+              scene={{ hashtag: raceHashtag(race), boards: race.sponsors.map((s) => s.name) }}
+            />
+            {!cars.length && (
+              <div className="pixel absolute inset-0 grid place-items-center text-2xl text-white/70">
+                <span className="blink">WAITING FOR CARS…</span>
+              </div>
+            )}
+            {banner && (
+              <div key={banner.key} className="count-pop pixel pointer-events-none absolute left-1/2 top-6 z-10 -translate-x-1/2 whitespace-nowrap border-4 border-white bg-[var(--color-hot)] px-5 py-3 text-xl text-white shadow-[6px_6px_0_#000]">
+                <span className="text-[var(--color-neon)]">OVERTAKE!</span> {banner.text}
+              </div>
+            )}
+          </div>
+          <SponsorBoards race={race} reverse />
         </section>
 
         {/* Timing tower + QR */}

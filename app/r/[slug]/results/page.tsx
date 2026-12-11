@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import Link from "next/link";
 import { getResults } from "@/lib/results";
-import { raceStatus } from "@/lib/race-status";
+import { bannerText, raceStatus } from "@/lib/race-status";
+import { siteUrl } from "@/lib/site";
 import { fanPoints, totalPoints, KIND_LABEL, type Car } from "@/lib/race-types";
 import TimingTower from "@/components/TimingTower";
 import ShareButtons from "@/components/ShareButtons";
@@ -41,6 +42,11 @@ export default async function ResultsPage({ params }: { params: Params }) {
     { car: p1, place: 1, h: "h-36", color: "#ffe600" },
     { car: p3, place: 3, h: "h-16", color: "#cd7f32" },
   ];
+  const site = await siteUrl();
+  const shareText =
+    race.slug === "london"
+      ? `🏁 ${p1?.display_name} wins ${race.name} on PIT WALL, where your code is the car! #SupabaseBuilderDay`
+      : `🏁 ${p1?.display_name} wins ${race.name} on PIT WALL, where your code is the car! #PitWall`;
   const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
   return (
@@ -54,7 +60,10 @@ export default async function ResultsPage({ params }: { params: Params }) {
 
         <div className="chequer mx-auto mt-6 h-6 w-48" />
         <h1 className="pixel glow-neon mt-5 text-center text-3xl leading-tight sm:text-5xl">CHEQUERED FLAG</h1>
-        <p className="mt-3 text-center text-3xl text-[var(--color-cyan)]">{race.name}</p>
+        <div className="mx-auto mt-4 w-fit max-w-full border-4 border-white bg-[var(--color-hot)] px-4 py-2 text-center shadow-[6px_6px_0_#000]">
+          <p className="pixel text-xs leading-relaxed text-white sm:text-sm">{bannerText(race)}</p>
+        </div>
+        {bannerText(race) !== race.name.toUpperCase() && <p className="mt-3 text-center text-2xl text-[var(--color-cyan)]">{race.name}</p>}
 
         {cars.length === 0 ? (
           <p className="mt-10 text-center text-2xl text-white/60">No cars took part in this race.</p>
@@ -80,10 +89,7 @@ export default async function ResultsPage({ params }: { params: Params }) {
             </section>
 
             <section className="mt-8">
-              <ShareButtons
-                text={`🏁 ${p1.display_name} wins ${race.name} on PIT WALL, where your code is the car! #SupabaseBuilderDay`}
-                path={`/r/${race.slug}/results`}
-              />
+              <ShareButtons text={shareText} url={`${site}/r/${race.slug}/results`} />
             </section>
 
             {/* Stats */}
@@ -121,6 +127,24 @@ export default async function ResultsPage({ params }: { params: Params }) {
               {cars.some((c) => fanPoints(c) > 0) && <p className="mt-2 text-lg text-white/50">Totals include fan boost points (max 10% of code points).</p>}
             </section>
           </>
+        )}
+
+        {race.sponsors.length > 0 && (
+          <section className="mt-10 text-center">
+            <h2 className="pixel text-[10px] text-white/60">RACE PARTNERS</h2>
+            <div className="mt-3 flex flex-wrap justify-center gap-2">
+              {race.sponsors.map((s, i) => (
+                <div key={i} className="flex h-12 min-w-24 items-center justify-center border-4 border-white bg-white px-3" title={s.name}>
+                  {s.logo_url ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={s.logo_url} alt={s.name} className="max-h-8 max-w-28 object-contain" />
+                  ) : (
+                    <span className="pixel text-[10px] text-black">{s.name.toUpperCase()}</span>
+                  )}
+                </div>
+              ))}
+            </div>
+          </section>
         )}
 
         <section className="mt-12 border-4 border-white bg-black p-5 text-center">

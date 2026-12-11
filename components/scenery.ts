@@ -15,10 +15,14 @@ const STANDS: Rect[] = [
 ];
 const PIT: Rect = { x: 190, y: 276, w: 220, h: 20 };
 const LAKE = { cx: 290, cy: 178, rx: 50, ry: 26 };
-const BOARDS = [
-  { text: "SUPABASE", bg: "#1c1c1c", fg: "#3ecf8e" },
-  { text: "DEVIN", bg: "#0b1f3a", fg: "#5ab0ff" },
-  { text: "PIT WALL", bg: "#e10600", fg: "#ffe600" },
+export interface SceneOpts {
+  hashtag: string;
+  boards: string[]; // infield sponsor boards (names), up to 3 shown
+}
+const BOARD_COLORS = [
+  { bg: "#1c1c1c", fg: "#3ecf8e" },
+  { bg: "#0b1f3a", fg: "#5ab0ff" },
+  { bg: "#e10600", fg: "#ffe600" },
 ];
 // Big infield billboard
 const SIGN = { x: 184, y: 226, w: 232, h: 34 };
@@ -65,7 +69,7 @@ function at(pts: Pt[], f: number) {
   return { x: pts[i].x, y: pts[i].y, ang: Math.atan2(b.y - a.y, b.x - a.x) };
 }
 
-export function buildScenery(pts: Pt[], font: string) {
+export function buildScenery(pts: Pt[], font: string, opts: SceneOpts = { hashtag: "#PITWALL", boards: ["PIT WALL"] }) {
   const c = document.createElement("canvas");
   c.width = W;
   c.height = H;
@@ -128,7 +132,7 @@ export function buildScenery(pts: Pt[], font: string) {
   g.fillStyle = "#1c1c1c";
   g.fillRect(SIGN.x + 4, SIGN.y + 4, SIGN.w - 8, SIGN.h - 8);
   g.font = `10px ${font}`;
-  const label = "#SUPABASEBUILDERDAY";
+  const label = opts.hashtag.toUpperCase().slice(0, 22);
   const lw = g.measureText(label).width;
   const lx = SIGN.x + (SIGN.w - lw) / 2;
   g.fillStyle = "#06331f";
@@ -143,7 +147,9 @@ export function buildScenery(pts: Pt[], font: string) {
   // Sponsor boards along the inside of the top straight
   g.font = `6px ${font}`;
   g.font = `7px ${font}`;
-  BOARDS.forEach((b, i) => {
+  const names = [...opts.boards.slice(0, 2), "PIT WALL"];
+  names.forEach((text, i) => {
+    const b = { text: text.toUpperCase().slice(0, 12), ...BOARD_COLORS[i % BOARD_COLORS.length] };
     const x = 200 + i * 102;
     g.fillStyle = "#000";
     g.fillRect(x - 1, 61, 94, 13);

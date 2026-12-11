@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { fanCap, fanPoints, totalPoints, type Car, type FanBoost, type Kind, type RaceEvent } from "@/lib/race-types";
 
 /* ------------------------------------------------------------------ *
@@ -13,7 +13,7 @@ const W = 640;
 const H = 360;
 import { TRACK_D } from "./trackPath";
 import { drawCarSprite, drawCrown, rainbow } from "./carSprite";
-import { buildScenery, drawAmbient, drawBlimp, burst, drawParticles, type Particle } from "./scenery";
+import { buildScenery, drawAmbient, drawBlimp, burst, drawParticles, W as CW, H as CH, type Particle, type SceneOpts } from "./scenery";
 export { TRACK_D };
 
 const SAMPLES = 1600;
@@ -100,6 +100,8 @@ export default function Circuit({
   tilt = false,
   onOvertake,
   className = "",
+  scene: sceneOpts,
+  gantry,
 }: {
   cars: Car[];
   latest: RaceEvent | null;
@@ -107,7 +109,16 @@ export default function Circuit({
   tilt?: boolean;
   onOvertake?: (o: Overtake) => void;
   className?: string;
+  /** Race branding painted into the scenery (infield billboard + boards). */
+  scene?: SceneOpts;
+  /** Banner text on a gantry standing over the start/finish line. */
+  gantry?: string;
 }) {
+  const sceneKey = JSON.stringify(sceneOpts ?? null);
+  const sceneRef = useRef({ key: sceneKey, opts: sceneOpts });
+  sceneRef.current.opts = sceneOpts;
+  sceneRef.current.key = sceneKey;
+  const [startPt, setStartPt] = useState<{ x: number; y: number } | null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sims = useRef(new Map<string, Sim>());
   const sparkQueue = useRef<string[]>([]);
@@ -167,8 +178,10 @@ export default function Circuit({
     g.imageSmoothingEnabled = false;
     const font = getComputedStyle(document.body).getPropertyValue("--font-press-start").trim() || "monospace";
     const pts = sampleTrack();
-    let scene = buildScenery(pts, font);
-    document.fonts?.ready.then(() => (scene = buildScenery(pts, font)));
+    let builtKey = sceneRef.current.key;
+    let scene = buildScenery(pts, font, sceneRef.current.opts);
+    setStartPt({ x: scene.start.x, y: scene.start.y });
+    document.fonts?.ready.then(() => (scene = buildScenery(pts, font, sceneRef.current.opts)));
     const particles: Particle[] = [];
     let excite = 0;
 
@@ -241,6 +254,10 @@ export default function Circuit({
           const v = 25 + Math.random() * 35;
           particles.push({ x: sp.x, y: sp.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 30, c: i % 2 ? "#00e5ff" : "#ffe600", life: 0.5 + Math.random() * 0.3 });
         }
+      }
+      if (builtKey !== sceneRef.current.key) {
+        builtKey = sceneRef.current.key;
+        scene = buildScenery(pts, font, sceneRef.current.opts);
       }
       g.drawImage(scene.bg, 0, 0);
       drawAmbient(g, now, scene.fans, excite, scene.start);
@@ -340,18 +357,39 @@ export default function Circuit({
   }, []);
 
   return (
-    <div className={`relative ${className}`} style={tilt ? { perspective: "1400px" } : undefined}>
-      <canvas
-        ref={canvasRef}
-        width={W}
-        height={H}
-        className="block h-auto w-full [image-rendering:pixelated]"
+    <div className={`relative [container-type:inline-size] ${className}`} style={tilt ? { perspective: "1400px" } : undefined}>
+      <div
+        className="relative"
         style={
           tilt
-            ? { transform: "rotateX(30deg) scale(0.98)", transformOrigin: "50% 60%", boxShadow: "0 40px 60px rgba(0,0,0,.6)" }
+            ? { transform: "rotateX(30deg) scale(0.98)", transformOrigin: "50% 60%", transformStyle: "preserve-3d", boxShadow: "0 40px 60px rgba(0,0,0,.6)" }
             : undefined
         }
-      />
+      >
+        <canvas ref={canvasRef} width={W} height={H} className="block h-auto w-full [image-rendering:pixelated]" />
+        {gantry && startPt && (
+          // Start/finish gantry: stands upright (counter-rotated) over the line so the text faces the room.
+          <div
+            className="pointer-events-none absolute"
+            style={{
+              left: `${(startPt.x / CW) * 100}%`,
+              top: `${((startPt.y + 14) / CH) * 100}%`,
+              transform: `translate(-50%, -100%)${tilt ? " rotateX(-30deg)" : ""}`,
+              transformOrigin: "50% 100%",
+            }}
+          >
+            <div className="flex flex-col items-center">
+              <div className="gantry pixel whitespace-nowrap border-4 border-black bg-[#e10600] px-[1.2cqw] py-[0.7cqw] text-[clamp(10px,1.5cqw,30px)] leading-none text-[#ffe600] shadow-[0_0.4cqw_0_#000]">
+                {gantry}
+              </div>
+              <div className="flex w-full justify-between px-[8%]">
+                <div className="h-[4cqw] w-[0.5cqw] min-w-[3px] bg-[repeating-linear-gradient(#fff_0_6px,#e10600_6px_12px)]" />
+                <div className="h-[4cqw] w-[0.5cqw] min-w-[3px] bg-[repeating-linear-gradient(#fff_0_6px,#e10600_6px_12px)]" />
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { raceStatus, type Race } from "@/lib/race-status";
+import BrandingFields, { type SponsorDraft } from "./BrandingFields";
 
 interface AdminCar {
   id: string;
@@ -16,9 +17,14 @@ export default function Admin({ slug, adminKey }: { slug: string; adminKey: stri
   const [cars, setCars] = useState<AdminCar[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Branding draft: seeded once from the server, then owned by the form (15s polling must not clobber edits).
+  const [banner, setBanner] = useState("");
+  const [sponsors, setSponsors] = useState<SponsorDraft[]>([]);
+  const [seeded, setSeeded] = useState(false);
+  const [saved, setSaved] = useState<string | null>(null);
 
   const call = useCallback(
-    async (action: string, extra: Record<string, string> = {}) => {
+    async (action: string, extra: Record<string, unknown> = {}) => {
       const res = await fetch("/api/admin", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -36,6 +42,13 @@ export default function Admin({ slug, adminKey }: { slug: string; adminKey: stri
       const j = await call("check");
       setRace(j.race);
       setCars(j.cars);
+      setSeeded((was) => {
+        if (!was) {
+          setBanner(j.race.title_banner ?? "");
+          setSponsors(j.race.sponsors ?? []);
+        }
+        return true;
+      });
       setError(null);
     } catch (e: any) {
       setError(e.message);
@@ -48,14 +61,16 @@ export default function Admin({ slug, adminKey }: { slug: string; adminKey: stri
     return () => clearInterval(t);
   }, [load]);
 
-  async function act(action: string, extra: Record<string, string> = {}, confirmText?: string) {
+  async function act(action: string, extra: Record<string, unknown> = {}, confirmText?: string) {
     if (confirmText && !confirm(confirmText)) return;
     setBusy(true);
     try {
       await call(action, extra);
       await load();
+      return true;
     } catch (e: any) {
       setError(e.message);
+      return false;
     } finally {
       setBusy(false);
     }
@@ -91,6 +106,25 @@ export default function Admin({ slug, adminKey }: { slug: string; adminKey: stri
                 🏁 END RACE NOW
               </button>
             )}
+
+            <section className="mt-8 border-4 border-white bg-[var(--color-tarmac)] p-4">
+              <h2 className="pixel mb-4 text-xs">TRACKSIDE BRANDING</h2>
+              {seeded && (
+                <BrandingFields banner={banner} setBanner={setBanner} sponsors={sponsors} setSponsors={setSponsors} bannerPlaceholder={race.name} />
+              )}
+              <button
+                disabled={busy}
+                onClick={async () => {
+                  setSaved(null);
+                  if (await act("branding", { title_banner: banner, sponsors: sponsors.filter((s) => s.name.trim()) }))
+                    setSaved("Saved. The big screen updates within 30 seconds.");
+                }}
+                className="btn-arcade mt-4 w-full px-4 py-3 text-xs"
+              >
+                SAVE BRANDING
+              </button>
+              {saved && <p className="mt-2 text-xl text-[var(--color-lime)]">{saved}</p>}
+            </section>
 
             <h2 className="pixel mt-8 text-xs">GRID · {cars.length} CARS</h2>
             <ul className="mt-2 space-y-1">

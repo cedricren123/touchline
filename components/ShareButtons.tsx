@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 
-export default function ShareButtons({ text, path }: { text: string; path: string }) {
+/** `url` must be absolute (built server-side from NEXT_PUBLIC_SITE_URL / request host). */
+export default function ShareButtons({ text, url }: { text: string; url: string }) {
   const [copied, setCopied] = useState(false);
-  const url = typeof window === "undefined" ? path : window.location.origin + path;
   const btn = "pixel border-4 border-white bg-black px-3 py-2.5 text-[10px] hover:bg-white hover:text-black sm:text-xs";
   return (
     <div className="flex flex-wrap justify-center gap-2">

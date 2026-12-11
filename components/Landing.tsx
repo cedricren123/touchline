@@ -23,7 +23,7 @@ export default function Landing({ showcase }: { showcase: Car[] }) {
             commentator calls it on the big screen.
           </p>
           <div className="mx-auto mt-6 border-4 border-white bg-black shadow-[6px_6px_0_#000]">
-            <Circuit cars={showcase} latest={null} />
+            <Circuit cars={showcase} latest={null} scene={{ hashtag: "#SUPABASEBUILDERDAY", boards: ["SUPABASE", "DEVIN"] }} />
           </div>
         </header>
 

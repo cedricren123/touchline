@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
+import BrandingFields, { type SponsorDraft } from "./BrandingFields";
+import { clientSiteUrl } from "@/lib/site-client";
 
 const DURATIONS = [10, 30, 60, 90, 120, 180, 240];
 
@@ -35,6 +37,9 @@ export default function CreateRace() {
   const [when, setWhen] = useState<"now" | "later">("now");
   const [at, setAt] = useState("");
   const [duration, setDuration] = useState(90);
+  const [banner, setBanner] = useState("");
+  const [sponsors, setSponsors] = useState<SponsorDraft[]>([]);
+  const [branding, setBranding] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<{ slug: string; adminKey: string; name: string } | null>(null);
@@ -49,7 +54,7 @@ export default function CreateRace() {
       const res = await fetch("/api/races", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, start, duration }),
+        body: JSON.stringify({ name, start, duration, title_banner: banner, sponsors: sponsors.filter((s) => s.name.trim()) }),
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error);
@@ -62,7 +67,7 @@ export default function CreateRace() {
   }
 
   if (created) {
-    const origin = window.location.origin;
+    const origin = clientSiteUrl();
     const join = `${origin}/r/${created.slug}`;
     return (
       <div className="pixel-box bg-[var(--color-tarmac)] p-4 sm:p-6">
@@ -137,6 +142,22 @@ export default function CreateRace() {
           ))}
         </div>
       </div>
+
+      {branding ? (
+        <div className="border-t-4 border-dashed border-white/20 pt-4">
+          <BrandingFields
+            banner={banner}
+            setBanner={setBanner}
+            sponsors={sponsors}
+            setSponsors={setSponsors}
+            bannerPlaceholder={name || "Friday Hack Night GP"}
+          />
+        </div>
+      ) : (
+        <button type="button" onClick={() => setBranding(true)} className="pixel w-full border-4 border-white/40 py-2.5 text-[10px] text-white/80 hover:border-white">
+          + TRACKSIDE BRANDING (BANNER, SPONSORS)
+        </button>
+      )}
 
       <button disabled={busy} className="btn-arcade w-full px-4 py-4 text-sm sm:text-base">
         {busy ? "BUILDING THE TRACK…" : "START A RACE ►"}

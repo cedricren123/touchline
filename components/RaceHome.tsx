@@ -11,7 +11,7 @@ import HowItWorks from "./HowItWorks";
 import { useMyCar } from "./myCar";
 import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
-import type { Race } from "@/lib/race-status";
+import { raceHashtag, type Race } from "@/lib/race-status";
 
 export default function RaceHome({ race: initialRace, serverNow }: { race: Race; serverNow?: number }) {
   const { race, cars, events, latest, boost: fanBoost } = useRace(initialRace);
@@ -67,7 +67,7 @@ export default function RaceHome({ race: initialRace, serverNow }: { race: Race;
             </div>
           )}
           <div className="mx-auto mt-6 border-4 border-white bg-black shadow-[6px_6px_0_#000]">
-            <Circuit cars={cars} latest={latest} boost={fanBoost} />
+            <Circuit cars={cars} latest={latest} boost={fanBoost} scene={{ hashtag: raceHashtag(race), boards: race.sponsors.map((s) => s.name) }} />
           </div>
           <p className="mx-auto mt-5 max-w-md text-2xl text-white/75">
             Every commit you push during the race moves your car. Features open DRS. Fixes are pit stops. Reverts spin you out.

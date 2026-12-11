@@ -1,3 +1,4 @@
+import { bannerText } from "@/lib/race-status";
 import { ImageResponse } from "next/og";
 import { getResults } from "@/lib/results";
 import { totalPoints } from "@/lib/race-types";
@@ -23,7 +24,7 @@ async function loadPixelFont(): Promise<ArrayBuffer | null> {
 export default async function Image({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const [r, font] = await Promise.all([getResults(slug), loadPixelFont()]);
-  const name = (r?.race.name ?? "PIT WALL RACE").toUpperCase().slice(0, 40);
+  const name = (r ? bannerText(r.race) : "PIT WALL RACE").slice(0, 40);
   const winner = r?.cars[0];
   const pts = winner ? totalPoints(winner) : 0;
 

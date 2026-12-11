@@ -73,8 +73,14 @@ Return ONLY JSON: {"lines": [string, ...]} with exactly ${items.length} lines in
 Events:
 ${list}`;
   const primary = process.env.GEMINI_MODEL || "gemini-flash-latest";
-  const models = [...new Set([primary, "gemini-flash-lite-latest"])];
-  for (const [i, model] of models.entries()) {
+  // Attempt 1: primary model. If it errors or returns empty, wait 2s and retry once
+  // (on flash-lite, which is far less likely to be overloaded). Then the caller falls back.
+  const attempts = [
+    { model: primary, timeout: 14_000 },
+    { model: "gemini-flash-lite-latest", timeout: 20_000 },
+  ];
+  for (const [i, { model, timeout }] of attempts.entries()) {
+    if (i > 0) await new Promise((r) => setTimeout(r, 2000));
     try {
       const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
         method: "POST",
@@ -83,7 +89,7 @@ ${list}`;
           contents: [{ role: "user", parts: [{ text: prompt }] }],
           generationConfig: { responseMimeType: "application/json", temperature: 0.9 },
         }),
-        signal: AbortSignal.timeout(i === models.length - 1 ? 20_000 : 12_000),
+        signal: AbortSignal.timeout(timeout),
       });
       if (!res.ok) {
         console.error("Gemini", model, res.status);
@@ -92,8 +98,10 @@ ${list}`;
       const json = await res.json();
       const text: string = json.candidates?.[0]?.content?.parts?.map((p: any) => p.text ?? "").join("") ?? "";
       const parsed = JSON.parse(text.replace(/^```(json)?|```$/g, "").trim());
-      const lines = Array.isArray(parsed) ? parsed : parsed.lines;
-      if (Array.isArray(lines)) return lines.map((l) => String(l ?? ""));
+      const lines = (Array.isArray(parsed) ? parsed : parsed.lines) as unknown[];
+      const clean = Array.isArray(lines) ? lines.map((l) => String(l ?? "").trim()) : [];
+      if (clean.length && clean.some(Boolean)) return clean;
+      console.error("Gemini", model, "empty response");
     } catch (e) {
       console.error("Gemini", model, String(e));
     }

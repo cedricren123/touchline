@@ -2,10 +2,11 @@ import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { verifyAdmin } from "@/lib/races";
 import { raceStatus } from "@/lib/race-status";
+import { cleanBanner, cleanSponsors } from "@/lib/branding";
 
 // Organiser actions. Key is checked against the stored hash on every call.
 export async function POST(req: Request) {
-  const { slug, key, action, carId } = await req.json().catch(() => ({}));
+  const { slug, key, action, carId, title_banner, sponsors } = await req.json().catch(() => ({}));
   const race = await verifyAdmin(String(slug ?? ""), String(key ?? ""));
   if (!race) return NextResponse.json({ error: "Invalid organiser key" }, { status: 403 });
   const db = supabaseAdmin();
@@ -21,6 +22,17 @@ export async function POST(req: Request) {
     // Keep start < end (DB check); a scheduled race that's ended starts now too.
     const start = Date.parse(race.start_at) < now.getTime() ? race.start_at : new Date(now.getTime() - 1000).toISOString();
     const { error } = await db.from("races").update({ end_at: now.toISOString(), start_at: start, status: "finished" }).eq("id", race.id);
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ ok: true });
+  }
+
+  if (action === "branding") {
+    const clean = cleanSponsors(sponsors);
+    if (typeof clean === "string") return NextResponse.json({ error: clean }, { status: 400 });
+    const { error } = await db
+      .from("races")
+      .update({ title_banner: cleanBanner(title_banner, race.name), sponsors: clean })
+      .eq("id", race.id);
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
     return NextResponse.json({ ok: true });
   }

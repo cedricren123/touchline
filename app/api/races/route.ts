@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { LIMITS, clientIp, newAdminKey, newSlug, sha256 } from "@/lib/races";
+import { cleanBanner, cleanSponsors } from "@/lib/branding";
 
 export async function POST(req: Request) {
   const body = await req.json().catch(() => ({}));
@@ -8,6 +9,10 @@ export async function POST(req: Request) {
   const minutes = Math.round(Number(body.duration));
   if (!Number.isFinite(minutes) || minutes < LIMITS.minMinutes || minutes > LIMITS.maxMinutes)
     return NextResponse.json({ error: `Race length must be ${LIMITS.minMinutes}–${LIMITS.maxMinutes} minutes` }, { status: 400 });
+
+  const sponsors = cleanSponsors(body.sponsors);
+  if (typeof sponsors === "string") return NextResponse.json({ error: sponsors }, { status: 400 });
+  const title_banner = cleanBanner(body.title_banner, name);
 
   const now = Date.now();
   let start = now;
@@ -37,6 +42,8 @@ export async function POST(req: Request) {
       start_at: new Date(start).toISOString(),
       end_at: new Date(start + minutes * 60_000).toISOString(),
       admin_key_hash: sha256(adminKey),
+      title_banner,
+      sponsors,
       creator_ip_hash: ipHash,
       status: start <= now ? "live" : "scheduled",
     });
