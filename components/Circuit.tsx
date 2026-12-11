@@ -379,12 +379,12 @@ export default function Circuit({
             }}
           >
             <div className="flex flex-col items-center">
-              <div className="gantry pixel whitespace-nowrap border-4 border-black bg-[#e10600] px-[1.2cqw] py-[0.7cqw] text-[clamp(10px,1.5cqw,30px)] leading-none text-[#ffe600] shadow-[0_0.4cqw_0_#000]">
+              <div className="gantry pixel whitespace-nowrap border-4 border-black bg-[#e10600] px-[0.9cqw] py-[0.5cqw] text-[clamp(8px,1.1cqw,20px)] leading-none text-[#ffe600] shadow-[0_0.4cqw_0_#000]">
                 {gantry}
               </div>
               <div className="flex w-full justify-between px-[8%]">
-                <div className="h-[4cqw] w-[0.5cqw] min-w-[3px] bg-[repeating-linear-gradient(#fff_0_6px,#e10600_6px_12px)]" />
-                <div className="h-[4cqw] w-[0.5cqw] min-w-[3px] bg-[repeating-linear-gradient(#fff_0_6px,#e10600_6px_12px)]" />
+                <div className="h-[2.5cqw] w-[0.5cqw] min-w-[3px] bg-[repeating-linear-gradient(#fff_0_6px,#e10600_6px_12px)]" />
+                <div className="h-[2.5cqw] w-[0.5cqw] min-w-[3px] bg-[repeating-linear-gradient(#fff_0_6px,#e10600_6px_12px)]" />
               </div>
             </div>
           </div>

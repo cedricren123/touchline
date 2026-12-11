@@ -151,14 +151,15 @@ export default function Live({ race: initialRace, serverNow }: { race: Race; ser
         {/* Track */}
         <section className="relative flex min-w-0 flex-1 flex-col overflow-hidden bg-[#071a0e]">
           <SponsorBoards race={race} />
-          <div className="relative flex min-h-0 flex-1 items-center justify-center p-4">
+          {/* Track area: its own clipped box between the two board strips; the circuit is sized to fit both width and height. */}
+          <div className="relative z-10 flex min-h-0 flex-1 items-center justify-center overflow-hidden p-3">
             <Circuit
               cars={cars}
               latest={latest}
               boost={boost}
               tilt
               onOvertake={onOvertake}
-              className="w-full max-w-[1400px]"
+              className="aspect-[16/9] h-full max-h-full max-w-full"
               gantry={bannerText(race)}
               scene={{ hashtag: raceHashtag(race), boards: race.sponsors.map((s) => s.name) }}
             />

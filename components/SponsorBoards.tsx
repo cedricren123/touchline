@@ -18,7 +18,7 @@ export default function SponsorBoards({ race, reverse = false }: { race: Pick<Ra
   // Repeat enough boards to overfill a wide projector, then duplicate the run for a seamless loop.
   const run = Array.from({ length: Math.max(8, list.length * 2) }, (_, i) => ({ ...list[i % list.length], i }));
   return (
-    <div className="relative shrink-0 overflow-hidden border-y-4 border-black bg-black">
+    <div className="relative z-0 h-[36px] shrink-0 overflow-hidden border-y-2 border-black bg-black">
       <div className={`flex w-max ${reverse ? "boards-scroll-rev" : "boards-scroll"}`}>
         {[0, 1].map((copy) => (
           <div key={copy} className="flex" aria-hidden={copy === 1}>
@@ -27,14 +27,14 @@ export default function SponsorBoards({ race, reverse = false }: { race: Pick<Ra
               return (
                 <div
                   key={s.i}
-                  className="flex h-16 w-72 shrink-0 items-center justify-center border-r-4 border-black px-4"
+                  className="flex h-[32px] w-56 shrink-0 items-center justify-center border-r-4 border-black px-3"
                   style={{ background: s.logo_url ? "#ffffff" : c.bg }}
                 >
                   {s.logo_url ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={s.logo_url} alt={s.name} className="max-h-12 max-w-full object-contain" />
+                    <img src={s.logo_url} alt={s.name} className="max-h-[26px] max-w-full object-contain" />
                   ) : (
-                    <span className="pixel truncate text-2xl leading-none" style={{ color: c.fg }}>
+                    <span className="pixel truncate text-[14px] leading-none" style={{ color: c.fg }}>
                       {s.name.toUpperCase()}
                     </span>
                   )}
