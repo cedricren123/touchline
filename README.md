@@ -4,9 +4,14 @@
 
 **▶ Live: [pitwall-race.vercel.app](https://pitwall-race.vercel.app)**
 
-![Pit Wall live race](docs/live.gif)
-
 Built solo in 90 minutes at **Supabase Builder Day London** (10 Dec 2026), then turned into a product anyone can use.
+
+https://github.com/user-attachments/assets/ca95e2d6-fec9-4c3a-ab70-bd5bc89151a4
+
+**Results page:** podium, top moments and a shareable card.
+
+<img width="1708" height="928" alt="Screenshot 2026-12-11 at 4 44 03 PM" src="https://github.com/user-attachments/assets/e2dfea68-9462-4fc2-abbf-5eb12fc711c5" />
+
 
 ---
 
